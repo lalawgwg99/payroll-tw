@@ -145,6 +145,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-off
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red);vertical-align:-4px}
 /* iOS Safari 日期/月份欄位有內建最小寬度，不拿掉外觀會撐爆雙欄格子重疊 */
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
+details.adv{margin-top:18px;border-top:1px solid var(--line2);padding-top:6px}
+details.adv summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:44px;display:flex;align-items:center;color:var(--ink2)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .row2>div{min-width:0}
 @media(max-width:430px){.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}}
@@ -244,6 +246,7 @@ tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px so
 <section class="panel" id="p-emp">
   <h2 class="page-h">員工</h2>
   <p class="page-sub"><span id="empCount"></span>。投保薪資依「本薪＋經常性津貼＋全勤獎金」自動對照分級表，介於兩級距間取較高者，也可以手動覆寫。</p>
+  <div class="form-cap"><input id="empSearch" type="search" placeholder="搜尋員工姓名" aria-label="搜尋員工姓名" oninput="renderEmp()"></div>
   <div id="empList"></div>
   <div style="margin-top:26px"><button class="btn block" onclick="openEmp()">＋ 新增員工</button></div>
   <p class="note" id="empNote"></p>
@@ -252,15 +255,16 @@ tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px so
 <!-- 出勤 -->
 <section class="panel" id="p-att">
   <h2 class="page-h">出勤</h2>
-  <p class="page-sub">選月份和員工，把請假、加班、遲到一筆一筆加進來，薪資會自動跟著算。</p>
+  <p class="page-sub">選月份和員工，把請假、加班、遲到一筆一筆加進來，薪資會自動跟著算。本工具適用一般工時（每日 8 小時、每週 40 小時）；變形工時、責任制（勞基法第 84 條之 1）、輪班間隔與育嬰（育兒）留職停薪不在試算範圍，請勿直接套用。</p>
   <div class="form-cap">
     <div class="row2">
       <div><label class="f">月份</label><input type="month" id="attMonth"></div>
       <div><label class="f">員工</label><select id="attEmp"></select></div>
     </div>
+    <div style="margin-top:14px"><button class="btn soft sm" onclick="copyLastMonth()">複製上月出勤到本月</button> <span class="note">只補本月還沒記錄的員工，不會覆寫已填的。</span></div>
     <div class="sec"><h3>請假</h3>
       <div class="row2">
-        <div><label class="f">假別</label><select id="lvType"><option value="personal">事假（全扣）</option><option value="sick">病假（半薪）</option><option value="annual">特休（不扣薪）</option><option value="other">其他假（不扣薪）</option></select></div>
+        <div><label class="f">假別</label><select id="lvType"><option value="personal">事假（不給薪）</option><option value="sick">病假（半薪）</option><option value="menstrual">生理假（半薪）</option><option value="annual">特休（不扣薪）</option><option value="marriage">婚假（不扣薪）</option><option value="funeral">喪假（不扣薪）</option><option value="maternity">產假（依年資全薪／半薪）</option><option value="paternity">陪產檢及陪產假（不扣薪）</option><option value="family">家庭照顧假（不給薪）</option><option value="official">公假（不扣薪）</option><option value="injury">公傷病假（不扣薪）</option><option value="other">其他假（不扣薪）</option></select></div>
         <div><label class="f">時數</label><input type="number" id="lvHours" min="0" step="0.5" placeholder="如 8"></div>
       </div>
       <div style="margin-top:14px"><button class="btn soft sm" onclick="addLeave()">＋ 加入請假</button></div>
@@ -364,7 +368,7 @@ tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px so
         <div><label class="f">墊償基金費率 %</label><input type="number" id="sPadRate" step="0.001" min="0"></div>
         <div><label class="f">職災總費率 %（含上下班災害 0.07%）</label><input type="number" id="sInjRate" step="0.01" min="0"></div>
       </div>
-      <p class="note">分擔比（勞就保個人 20%／雇主 70%、健保個人 30%／雇主 60%×1.56）為法定，不開放修改。職災總費率依行業別約 0.12%–0.96%，平均 0.21%（含上下班災害 0.07%），請依勞保局核定費率填寫。自訂參數會套用到所有月份；按「套用官方最新版」清除自訂後，依薪資月份自動切換 115／116 年版。</p>
+      <p class="note">分擔比（勞就保個人 20%／雇主 70%、健保個人 30%／雇主 60%×1.56）為法定，不開放修改。墊償基金是雇主按月提繳、保障員工領不到薪水時由基金墊付的費用。職災總費率依行業別約 0.12%–0.96%，平均 0.21%（含上下班災害 0.07%），請依勞保局核定費率填寫。自訂參數會套用到所有月份；按「套用官方最新版」清除自訂後，依薪資月份自動切換 115／116 年版。</p>
       <label class="f">加班倍率</label>
       <div class="row2">
         <div><label class="f">平日延長 前2小時</label><input type="number" id="sOtW1" step="0.01" min="0"></div>
@@ -406,7 +410,7 @@ tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px so
       <button class="btn danger sm" onclick="wipe()">清除全部資料</button>
     </div>
   </div>
-  <p class="note" style="margin-top:34px"><b>免責聲明：</b>本工具依公開法規公式試算，僅供薪資作業參考，不構成法律意見。實際投保、給付以勞保局、健保署核定為準；給付爭議請洽勞工局或 1955 專線。本工具適用一般工時，只做試算不做申報；業者應自行確認法規適用。</p>
+  <p class="note" style="margin-top:34px"><b>免責聲明：</b>本工具依公開法規公式試算，僅供薪資作業參考，不構成法律意見。實際投保、給付以勞保局、健保署核定為準；給付爭議請洽勞工局或 1955 專線。本工具適用一般工時（每日 8 小時、每週 40 小時），變形工時、責任制、輪班間隔與育嬰（育兒）留職停薪不在試算範圍；只做試算不做申報。試算僅供參考，實際以主管機關核定與最新法規為準，業者應自行確認法規適用。</p>
 </section>
 </main>
 
@@ -621,9 +625,16 @@ function calcOne(emp, month){
   const ins = calcIns(s, laborWage, employmentWage, hiWage, pensionWage, emp.hiDep||0, emp.penSelf||0, !!emp.noEmployment);
   let deduct = 0, sickH = 0, annualH = 0;
   for(const l of a.leaves){
-    if(l.type==="personal") deduct += R(l.hours * hr);
+    if(l.type==="personal" || l.type==="family") deduct += R(l.hours * hr); // 事假/家庭照顧假不給薪
     else if(l.type==="sick"){ deduct += R(l.hours * hr * s.sickPayRatio); sickH += l.hours; }
+    else if(l.type==="menstrual") deduct += R(l.hours * hr * 0.5); // 生理假半薪，不得影響全勤
+    else if(l.type==="maternity"){ // 產假：受僱滿6個月全薪，未滿半薪（勞基法第50條）
+      const hire = new Date(emp.hire), at = new Date(month+"-01");
+      const months = (at.getFullYear()-hire.getFullYear())*12 + (at.getMonth()-hire.getMonth());
+      if(months < 6) deduct += R(l.hours * hr * 0.5);
+    }
     else if(l.type==="annual") annualH += l.hours;
+    // 婚/喪/陪產檢及陪產/公假/公傷病假/特休：工資照給，不扣薪
   }
   // 全勤：病假按日數比例扣（全勤/30x病假日數），不得超扣
   const fullOrig = emp.fullBonus || 0;
@@ -649,6 +660,37 @@ function calcOne(emp, month){
            lowWage: wageBase < s.minWage };
 }
 const fmt = n => "NT$" + R(n).toLocaleString("en-US");
+/* ===== 法規提醒：算錢不幫客人算出違法結果還不吭聲（警告不擋計算） ===== */
+function yearLeaveHours(empId, year, types){
+  let t = 0;
+  for(const k in DB.att){ if(k.startsWith(year+"-") && k.endsWith("|"+empId))
+    for(const l of DB.att[k].leaves) if(types.includes(l.type)) t += l.hours; }
+  return t;
+}
+function warningsOf(emp, month, r){
+  const w = [], a = attOf(month, emp.id), y = month.slice(0,4), y2027 = +y >= 2027;
+  const otTotal = a.ot.weekday + a.ot.restday; // 休息日計入延長工時上限（勞基法第36條第3項）
+  if(otTotal > 54) w.push("平日＋休息日加班 "+otTotal+" 小時，超過每月 54 小時上限（勞基法第 32 條，罰鍰 2 萬至 100 萬元）。請減少加班或調整人力。");
+  else if(otTotal > 46) w.push("平日＋休息日加班 "+otTotal+" 小時，超過每月 46 小時：須經工會或勞資會議同意，且每 3 個月不得超過 138 小時（勞基法第 32 條，罰鍰 2 萬至 100 萬元）。");
+  if(a.ot.holiday > 0) w.push("有例假日出勤：例假原則不得工作，僅天災、事變或突發事件得停止假期，工資加倍、事後補假並於 24 小時內報主管機關核備（勞基法第 36、40 條，罰鍰 2 萬至 100 萬元）。");
+  if(r.lowWage) w.push("月薪低於最低工資：議定工資不得低於最低工資（最低工資法第 17 條，罰鍰 2 萬至 100 萬元）。");
+  const personalYear = yearLeaveHours(emp.id, y, ["personal","family"]);
+  if(personalYear > 112) w.push("事假＋家庭照顧假全年已 "+(personalYear/8)+" 日，超過事假一年 14 日上限（勞工請假規則第 7 條、性別平等工作法第 20 條）。");
+  const sickYear = yearLeaveHours(emp.id, y, ["sick"]);
+  if(sickYear > 240) w.push("病假全年已 "+(sickYear/8)+" 日，超過 30 日：半薪僅一年內未超過 30 日部分，超過部分請確認給薪約定或留職停薪（勞工請假規則第 4、5 條）。");
+  const menMonth = a.leaves.filter(l=>l.type==="menstrual").reduce((x,l)=>x+l.hours,0);
+  if(menMonth > 8) w.push("生理假本月 "+(menMonth/8)+" 日，超過每月 1 日（性別平等工作法第 14 條）。");
+  const marYear = yearLeaveHours(emp.id, y, ["marriage"]);
+  if(marYear > 112) w.push("婚假全年已 "+(marYear/8)+" 日，超過 14 日（勞工請假規則第 2 條，115 年 10 月 1 日起 14 日）。");
+  const patLimit = y2027 ? 14 : 7, patYear = yearLeaveHours(emp.id, y, ["paternity"]);
+  if(patYear > patLimit*8) w.push("陪產檢及陪產假全年已 "+(patYear/8)+" 日，超過 "+patLimit+" 日（性別平等工作法第 15 條"+(y2027?"，116 年起 14 日":"，116 年起改 14 日")+"）。");
+  const matLimitH = (y2027 ? 14 : 8) * 40, matYear = yearLeaveHours(emp.id, y, ["maternity"]);
+  if(matYear > matLimitH) w.push("產假全年已 "+(matYear/8)+" 日，超過 "+(y2027?14:8)+" 週（性別平等工作法第 15 條"+(y2027?"，116 年起 14 週":"，116 年起改 14 週")+"）。");
+  const annualEnt = annualLeaveDays(emp.hire, month+"-28", S(month)) * 8;
+  const annualUsed = yearLeaveHours(emp.id, y, ["annual"]);
+  if(annualUsed > annualEnt) w.push("特休全年已請 "+(annualUsed/8)+" 日，超過依年資應給 "+(annualEnt/8)+" 日（勞基法第 38 條）。");
+  return w;
+}
 
 /* ===== 後台參數驗證（純函數，可單測） ===== */
 function parseLevels(text){
@@ -788,7 +830,8 @@ async function verifyPlan(){
 
 /* ---- 員工 ---- */
 function renderEmp(){
-  const list = DB.employees;
+  const q = ($("#empSearch") ? $("#empSearch").value.trim() : "");
+  const list = q ? DB.employees.filter(e=>e.name.includes(q)) : DB.employees;
   const s = S(ovMonth || curMonth());
   $("#empCount").textContent = list.filter(e=>e.active).length + " 名在職員工";
   $("#empNote").textContent = "以 "+s.verLabel+" 計算：月薪不得低於最低工資 " + s.minWage.toLocaleString() + " 元，低於時會在名單上提醒。";
@@ -800,7 +843,7 @@ function renderEmp(){
       +'<div class="sub">到職 '+esc(e.hire)+'・本薪 '+fmt(e.base)+(e.allow?'＋津貼 '+fmt(e.allow):"")+'・勞保投保 '+lvl.toLocaleString()
       +(w < s.minWage && e.active ? '・<span class="warn-text">低於最低工資</span>' : "")+'</div></div>'
       +'<div class="go"><button class="btn ghost sm" onclick="openEmp(\''+e.id+'\')">編輯</button></div></div>';
-  }).join("") : '<p class="note">還沒有員工，按下方新增第一位。</p>';
+  }).join("") : '<p class="note">'+(q ? "找不到符合「"+esc(q)+"」的員工，換個關鍵字試試。" : "還沒有員工，按下方新增第一位。")+'</p>';
   renderOverview();
 }
 function openEmp(id){ if(!id && !lockGuard()) return;
@@ -814,6 +857,8 @@ function openEmp(id){ if(!id && !lockGuard()) return;
     +(id?"":'<p class="note" style="margin:6px 0 0">本薪已自動帶入 '+S(ovMonth||curMonth()).ver+' 年最低工資 '+S(ovMonth||curMonth()).minWage.toLocaleString()+' 元（勞動部公告），可自行修改。</p>')
     +'<div class="row2"><div><label class="f">全勤獎金（月）</label><input id="eFull" type="number" min="0" value="'+(e.fullBonus||0)+'"></div>'
     +'<div><label class="f">勞退自提 %（0–6）</label><input id="ePenSelf" type="number" min="0" max="6" step="0.5" value="'+(e.penSelf||0)+'"></div></div>'
+    +'<details class="adv"><summary>進階設定（投保覆寫、代扣稅、就保）</summary>'
+    +'<p class="note" style="margin:8px 0 0">投保級距就是政府分級表上對應的投保薪資，系統已依薪資自動對照；只有投保金額跟薪資不同時才需要手動填。</p>'
     +'<label class="f">投保薪資手動覆寫（留空＝自動對照）</label>'
     +'<div class="row2"><div><input id="eLW" type="number" placeholder="勞保" value="'+(e.laborWage||"")+'"></div>'
     +'<div><input id="eHW" type="number" placeholder="健保" value="'+(e.hiWage||"")+'"></div></div>'
@@ -821,6 +866,7 @@ function openEmp(id){ if(!id && !lockGuard()) return;
     +'<div class="row2"><div><label class="f">代扣所得稅</label><select id="eTaxMode"><option value="5pct"'+((e.taxMode||"5pct")==="5pct"?" selected":"")+'>5% 方式代扣</option><option value="none"'+(e.taxMode==="none"?" selected":"")+'>不代扣</option></select></div>'
     +'<div><label class="f">就業保險</label><select id="eNoEmp"><option value=""'+(!e.noEmployment?" selected":"")+'>參加就保</option><option value="1"'+(e.noEmployment?" selected":"")+'>不參加就保</option></select></div></div>'
     +'<label class="f"><input type="checkbox" id="eFullExclude" style="width:auto" '+(e.fullBonusExclude?"checked":"")+'> 全勤獎金不固定，不計入投保／時薪基數</label>'
+    +'</details>'
     +'<label class="f"><input type="checkbox" id="eActive" style="width:auto" '+(e.active!==false?"checked":"")+'> 在職</label>'
     +'<div style="margin-top:12px;display:flex;gap:8px"><button class="btn block" onclick="saveEmp(\''+(id||"")+'\')">儲存</button>'
     +(id?'<button class="btn danger" onclick="delEmp(\''+id+'\')">刪除</button>':"")+'</div>');
@@ -847,13 +893,30 @@ function delEmp(id){
 }
 
 /* ---- 出勤 ---- */
-const LVN = {personal:"事假",sick:"病假",annual:"特休",other:"其他"};
+const LVN = {personal:"事假",sick:"病假",menstrual:"生理假",annual:"特休",marriage:"婚假",funeral:"喪假",maternity:"產假",paternity:"陪產檢及陪產假",family:"家庭照顧假",official:"公假",injury:"公傷病假",other:"其他"};
 function refreshEmpSelects(){
   const act = DB.employees.filter(e=>e.active);
   const opts = act.map(e=>'<option value="'+e.id+'">'+esc(e.name)+'</option>').join("");
   $("#attEmp").innerHTML = opts || '<option value="">（先新增員工）</option>';
   $("#slipEmp").innerHTML = opts || '<option value="">（先新增員工）</option>';
   renderAttList();
+}
+function copyLastMonth(){
+  const m = $("#attMonth").value; if(!m){ toast("先選月份"); return; }
+  const d = new Date(m+"-01"); d.setMonth(d.getMonth()-1);
+  const prev = d.toISOString().slice(0,7);
+  let n = 0;
+  for(const e of DB.employees.filter(x=>x.active)){
+    const src = DB.att[prev+"|"+e.id]; if(!src) continue;
+    const has = src.leaves.length || src.lateMin || src.bonus || Object.values(src.ot).some(x=>x>0);
+    if(!has) continue;
+    const cur = DB.att[m+"|"+e.id];
+    const curHas = cur && (cur.leaves.length || cur.lateMin || cur.bonus || Object.values(cur.ot).some(x=>x>0));
+    if(curHas) continue;
+    DB.att[m+"|"+e.id] = JSON.parse(JSON.stringify(src)); n++;
+  }
+  saveDB(); renderAttList(); renderOverview();
+  toast(n ? "已複製上月出勤給 "+n+" 名員工，請逐人確認本月是否相同" : "上月沒有可複製的記錄，或本月都已填了");
 }
 function addLeave(){
   const id=$("#attEmp").value; if(!id){toast("先選員工");return;}
@@ -899,6 +962,9 @@ function renderAttList(){
   const yb = yearBonus(id, m);
   h += '<div class="rec"><span>本月獎金 '+(a.bonus||0).toLocaleString()+' 元（全年累計 '+yb.toLocaleString()+' 元）</span></div>';
   const ba=$("#bonusAmt"); if(ba && document.activeElement!==ba) ba.value = a.bonus||"";
+  const warns = e ? warningsOf(e, m, calcOne(e, m)) : [];
+  if(warns.length) h += '<div class="rec" style="display:block"><span class="warn-text">法規提醒</span><br>'
+    + warns.map(x=>esc(x)).join("<br>") + '</div>';
   $("#attList").innerHTML = h || '<p class="note">本月尚無記錄</p>';
 }
 function yearAnnualUsed(empId,year){let t=0;for(const k in DB.att){if(k.startsWith(year+"-")&&k.endsWith("|"+empId)){for(const l of DB.att[k].leaves)if(l.type==="annual")t+=l.hours;}}return t;}
@@ -923,8 +989,10 @@ function calcSalary(){ if(!lockGuard()) return;
     return '<tr><td class="l">'+esc(r.emp.name)+(r.lowWage?' <span class="warn-text">低於最低工資</span>':"")+'</td><td>'+fmt(r.gross)+'</td><td>'+fmt(r.bonus)+'</td><td>'+fmt(r.laborEmp)+'</td><td>'+fmt(r.hiEmp)+'</td><td>'+fmt(r.suppEmp)+'</td><td>'+fmt(r.tax)+'</td><td>'+fmt(r.penSelf)+'</td><td>'+fmt(r.deduct)+'</td><td>'+fmt(r.otPay)+'</td><td><b>'+fmt(r.net)+'</b></td><td>'+fmt(r.comTotal)+'</td></tr>';
   }).join("");
   $("#salTable tbody").innerHTML=body+'<tr class="total"><td class="l">合計</td><td>'+fmt(T.gross)+'</td><td>'+fmt(T.bonus)+'</td><td>'+fmt(T.laborEmp)+'</td><td>'+fmt(T.hiEmp)+'</td><td>'+fmt(T.suppEmp)+'</td><td>'+fmt(T.tax)+'</td><td>'+fmt(T.penSelf)+'</td><td>'+fmt(T.deduct)+'</td><td>'+fmt(T.otPay)+'</td><td>'+fmt(T.net)+'</td><td>'+fmt(T.com+empSupp)+'</td></tr>';
+  const warnCount = rows.filter(r=>warningsOf(r.emp,m,r).length).length;
   $("#salNote").textContent = monthLabel(m)+"・"+s.verLabel+(s.pendingNote?"（"+s.pendingNote+"）":"")
-    +"。雇主負擔合計含雇主補充保費差額 "+empSupp.toLocaleString()+" 元。手機可左右滑看全部欄位，尾差 1 元為四捨五入所致。";
+    +"。雇主負擔合計含雇主補充保費差額 "+empSupp.toLocaleString()+" 元。手機可左右滑看全部欄位，尾差 1 元為四捨五入所致。"
+    +(warnCount ? "本月有 "+warnCount+" 名員工觸發法規提醒，請到出勤頁逐人查看。" : "");
   ovMonth = m; renderOverview(); renderLaw();
   toast("試算完成");
 }
@@ -953,7 +1021,7 @@ function renderOverview(){
   const law = '<div class="ov-law">'+esc(s.verLabel)+(isCustomized()?'・自訂參數':'')+'・最低工資 '+s.minWage.toLocaleString()+'・時薪 '+s.minHourly+'・勞就保 '+((s.laborOrdinaryRate+s.employmentRate)*100).toFixed(1)+'%・勞退雇主提繳 '+(s.pensionRate*100)+'%'+(s.pendingNote?'<br>'+esc(s.pendingNote):'')+'</div>';
   if(!act.length){
     box.innerHTML = meta
-      +'<div class="empty"><h1 class="page-h" style="margin-top:0">還沒有員工</h1><p>新增第一位員工後，這裡會直接顯示本月要發多少、雇主總成本多少，不用自己加總。</p>'
+      +'<div class="empty"><h1 class="page-h" style="margin-top:0">還沒有員工</h1><p>三步驟開始：① 新增員工（本薪已自動帶入最低工資）② 每月填出勤 ③ 產生薪資條。這裡會直接顯示本月要發多少、雇主總成本多少，不用自己加總。</p>'
       +'<button class="btn" onclick="openEmp()">＋ 新增第一位員工</button></div>'+law;
     return;
   }
@@ -982,6 +1050,7 @@ function renderOverview(){
     +'<div class="ov-rows">'
     + rows.map(r=>'<button class="ov-row" onclick="openSlipFor(\''+r.emp.id+'\')"><span class="nm">'+esc(r.emp.name)
         +(r.lowWage?' <span class="warn-text">低於最低工資</span>':"")
+        +(warningsOf(r.emp,m,r).length?' <span class="warn-text">法規提醒</span>':"")
         +'</span><span class="amt">'+r.net.toLocaleString("en-US")+'</span></button>').join("")
     +'<div class="ov-total"><span class="nm">合計</span><span class="amt">'+net.toLocaleString("en-US")+'</span></div>'
     +'</div>'+law;
