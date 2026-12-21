@@ -6,386 +6,491 @@
 <title>薪算通｜小店專用薪資計算，不用 Excel</title>
 <meta name="description" content="薪算通：小店、診所、小公司專用的 web 版薪資計算工具。手機就能算薪水，勞健保、勞退、加班費、特休自動算，法規每年自動更新。">
 <style>
+/* ===== 薪算通 A 帳本印章風（2026-12-21 定版施工）=====
+   米紙底、墨黑字、朱紅只用印章徽章/主鈕/導覽標記；少框：分區靠留白與 1px 帳簿線 */
 :root{
-  --bg:#F5F4FB; --bg2:#FAFAF8; --card:#FFFFFF;
-  --ink:#18161A; --ink2:#5A5566; --ink3:#9A94A8;
-  --pu:#4823FF; --pu-d:#2B1599; --pu-l:#EDE9FF; --pu-xl:#F6F3FF;
-  --line:#ECECF0;
-  --p-blue:#EBF5FF; --p-green:#EBFFE9; --p-lemon:#E7FF6E; --p-peach:#FFEDDF; --p-pink:#FDE9F0;
-  --ok:#1E9E6C; --warn:#B25E09; --bad:#D6455B; --gold:#F5A623;
-  --r:22px; --shadow:0 14px 44px rgba(24,22,26,.08);
-  --serif:"Noto Serif TC","Songti TC",serif;
+  --paper:#FAF6EF; --paper2:#F2EADD; --field:#FFFDF8;
+  --ink:#211D18; --ink2:#57503F; --ink3:#6E6659;
+  --red:#B33A26; --red-d:#8F2D1D;
+  --line:#D9CFBB; --line2:#E8E0CE; --field-line:#B4A888;
+  --serif:"Noto Serif TC","Songti TC","PMingLiU","MingLiU",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{--paper:#1D1A16;--paper2:#28231D;--field:#26221C;--ink:#EFE7D8;--ink2:#C4BAA4;--ink3:#A79B86;
+    --red:#C4452F;--red-d:#A93A27;--line:#3E372C;--line2:#332E26;--field-line:#5A5142}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:16px;line-height:1.65}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:radial-gradient(600px 380px at 12% -4%, #EDE9FF 0%, transparent 60%),
-             radial-gradient(520px 360px at 96% 6%, #FFEDDF 0%, transparent 55%);}
-h1,h2,h3,.serif{font-family:var(--serif);letter-spacing:-.01em}
-.wrap{max-width:1060px;margin:0 auto;padding:0 18px}
-.eyebrow{text-transform:uppercase;letter-spacing:.24em;font-size:11px;font-weight:800;color:var(--pu)}
-/* header */
-header.top{position:sticky;top:0;z-index:50;background:rgba(245,244,251,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.top-in{display:flex;align-items:center;gap:10px;padding:12px 0}
-.logo{font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:-.02em}
-.logo .dot{color:var(--pu)}
-.badge{font-size:11px;font-weight:700;padding:4px 12px;border-radius:100px;background:var(--pu-l);color:var(--pu-d);white-space:nowrap}
-.badge.ok{background:#DFF5E9;color:var(--ok)} .badge.warn{background:#FFF3D6;color:var(--warn)}
-.top-sp{flex:1}
-/* tabs */
-nav.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;scrollbar-width:none}
-nav.tabs::-webkit-scrollbar{display:none}
-.tab{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;color:var(--ink2);border-radius:100px;padding:9px 20px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
-.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
-main{padding:8px 0 90px}
-.panel{display:none}.panel.on{display:block;animation:fade .25s}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1}}
-/* hero */
-.hero{padding:38px 4px 20px;max-width:720px}
-.announce{display:inline-flex;align-items:center;gap:8px;border:1.5px solid var(--pu);color:var(--pu);border-radius:100px;padding:8px 18px;font-size:13px;font-weight:700;background:#fff}
-.announce i{width:8px;height:8px;border-radius:50%;background:var(--pu);font-style:normal}
-.hero h1{font-size:clamp(36px,6.4vw,54px);line-height:1.18;letter-spacing:-1.5px;margin:18px 0 12px}
-.hero h1 em{font-style:normal;color:var(--pu)}
-.hero p{color:var(--ink2);font-size:17px;margin:0 0 20px;max-width:560px}
-.cta-row{display:flex;gap:10px;flex-wrap:wrap}
-.trust{display:flex;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap}
-.stars{color:var(--gold);font-size:16px;letter-spacing:2px}
-.faces{display:flex}
-.faces span{width:34px;height:34px;border-radius:50%;border:2.5px solid var(--bg);margin-left:-10px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--ink)}
-.faces span:first-child{margin-left:0}
-.trust small{color:var(--ink2);font-size:13px}
-/* cards */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:24px;margin-bottom:16px}
-.card h3{margin:0 0 12px;font-size:20px;letter-spacing:-.01em}
-.card h3 .eyebrow{display:block;margin-bottom:8px}
-.grid{display:grid;gap:14px}
-.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}.g4{grid-template-columns:repeat(4,1fr)}
-@media(max-width:720px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}}
-.stat{background:var(--pu-xl);border-radius:18px;padding:16px}
-.stat .k{font-size:12px;color:var(--ink2);font-weight:600}
-.stat .v{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:-.02em}
-.stat .v small{font-size:13px;font-family:inherit;font-weight:400;color:var(--ink2)}
-.stat.hot{background:var(--pu);color:#fff}.stat.hot .k{color:#D9D2FF}.stat.hot .v small{color:#D9D2FF}.stat.hot .v{color:#fff}
-/* buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;cursor:pointer;border-radius:100px;padding:15px 36px;font-size:16px;font-weight:700;background:var(--pu);color:#fff;box-shadow:0 10px 26px rgba(72,35,255,.30);transition:background .18s,transform .1s}
-.btn:hover{background:var(--pu-d)}
-.btn:active{transform:scale(.97)}
-.btn.ghost{background:#fff;color:var(--pu);border:1.5px solid var(--pu);box-shadow:none}
-.btn.ghost:hover{background:var(--pu-l)}
-.btn.soft{background:var(--pu-l);color:var(--pu-d);box-shadow:none}
-.btn.soft:hover{background:#D9D2FF}
-.btn.danger{background:var(--p-pink);color:var(--bad);box-shadow:none}
-.btn.sm{padding:9px 20px;font-size:13px}
-.btn.block{width:100%}
-/* forms */
-label.f{display:block;margin:12px 0 6px;font-size:13px;color:var(--ink2);font-weight:700}
-input,select,textarea{width:100%;min-width:0;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);font-family:inherit}
-input:focus,select:focus{outline:none;border-color:var(--pu);box-shadow:0 0 0 4px var(--pu-l)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.row2>div,.g2>div,.g3>div,.g4>div{min-width:0}
-/* table */
-.twrap{overflow-x:auto;border-radius:14px;border:1px solid var(--line)}
-table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:780px;background:#fff}
-th{background:#fff;color:var(--ink2);font-weight:700;padding:11px 9px;white-space:nowrap;border-bottom:2px solid var(--ink);font-size:12px;letter-spacing:.04em}
-td{padding:11px 9px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-td.l,th.l{text-align:left}
-tbody tr:hover td{background:#FBFAFF}
-tr.total td{background:var(--pu-xl);font-weight:700;border-top:2px solid var(--pu)}
-/* modal */
-.mback{position:fixed;inset:0;background:rgba(24,22,26,.45);display:none;align-items:flex-end;justify-content:center;z-index:100}
-.mback.on{display:flex}
-.modal{background:#fff;border-radius:26px 26px 0 0;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;padding:26px 22px 34px;animation:up .25s;box-shadow:0 -12px 60px rgba(24,22,26,.2)}
-@keyframes up{from{transform:translateY(50px);opacity:0}}
-.modal h3{margin:0 0 6px;font-size:22px}
-/* list */
-.emp{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line)}
-.emp:last-child{border-bottom:none}
-.avatar{width:46px;height:46px;border-radius:50%;background:var(--pu-l);color:var(--pu-d);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;flex:0 0 auto}
-.emp .nm{font-weight:700}.emp .sub{font-size:12.5px;color:var(--ink2)}
-.emp .go{margin-left:auto;display:flex;gap:6px}
-.chip{font-size:11px;font-weight:700;background:var(--p-blue);border-radius:100px;padding:3px 10px;color:var(--ink2)}
-.chip.off{background:var(--p-pink);color:var(--bad)}
-.rec{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);font-size:14px;gap:8px}
-.rec:last-child{border:none}
-.note{font-size:12.5px;color:var(--ink3);margin-top:8px}
-.hr{border:none;border-top:1px solid var(--line);margin:16px 0}
-.kv{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px;border-bottom:1px dashed var(--line)}
-.kv:last-child{border:none}
-.kv b{font-variant-numeric:tabular-nums}
-/* pastel feature rows */
-.feat{border-radius:18px;padding:18px;margin-bottom:10px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:640px){.feat{grid-template-columns:1fr}}
-.feat .old{color:var(--ink2);font-size:13.5px}
-.feat .old b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px;color:var(--ink3)}
-.feat .new{font-size:14.5px;font-weight:600}
-.feat .new b{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px;color:var(--pu-d)}
-.feat.blue{background:var(--p-blue)} .feat.green{background:var(--p-green)}
-.feat.peach{background:var(--p-peach)} .feat.pink{background:var(--p-pink)}
-.disclaimer{font-size:12.5px;color:var(--ink2);background:var(--pu-xl);border-radius:14px;padding:14px 16px;margin-top:14px}
-footer.site{border-top:1px solid var(--line);padding:30px 0 60px;color:var(--ink2);font-size:13px;background:var(--bg2)}
-/* payslip print */
-@media print{
-  header.top,nav.tabs,.noprint,footer.site,body::before{display:none!important}
-  body{background:#fff}
-  .card{box-shadow:none}
-  #payslipPrint{display:block!important}
-}
-#payslipPrint{display:none}
-.slip{border:2px solid var(--ink);border-radius:8px;padding:22px;max-width:640px;margin:0 auto;background:#fff;color:#000}
-.slip h2{text-align:center;margin:0 0 4px;font-size:24px}
-.slip .co{text-align:center;color:#444;font-size:13px;margin-bottom:12px}
-.slip table{min-width:0;font-size:14px}
-.slip td,.slip th{border:1px solid #999;padding:7px 10px}
-.slip th{background:#eee;color:#000;position:static;border-bottom:1px solid #999}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 24px;border-radius:100px;font-size:14px;font-weight:600;z-index:200;display:none;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.65}
+h1,h2,h3,.serif{font-family:var(--serif)}
+button{font-family:inherit}
+a{color:var(--red)}
 .num{font-variant-numeric:tabular-nums}
-.sec-head{margin:26px 4px 12px}
-.sec-head h2{font-size:26px;margin:6px 0 4px;letter-spacing:-.02em}
-.sec-head p{color:var(--ink2);margin:0;font-size:15px}
-/* 桌機版面（2026-12-14）：容器放寬＋雙欄，手機版不動 */
+
+/* ===== 版面骨架：桌機側邊欄＋滿版內容；手機頂欄＋底部導覽 ===== */
+.sidebar{display:none}
+.topbar{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:12px;padding:14px 16px;max-width:1180px;margin:0 auto}
+.brand{font-family:var(--serif);font-size:27px;font-weight:700;letter-spacing:.02em;line-height:1}
+.stamp{display:inline-block;border:1.5px solid var(--red);color:var(--red);border-radius:3px;
+  font-family:var(--serif);font-size:13px;font-weight:700;letter-spacing:.08em;padding:3px 9px;white-space:nowrap}
+.stamp.ok{border-color:var(--ink2);color:var(--ink2)}
+.top-sp{flex:1}
+.redeem-link{background:none;border:none;border-bottom:1px solid var(--ink3);color:var(--ink);
+  font-size:15px;font-weight:600;cursor:pointer;padding:10px 2px;min-height:44px}
+main{padding:8px 16px 110px;max-width:1180px;margin:0 auto}
+.panel{display:none}.panel.on{display:block;animation:fade .22s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--paper);
+  border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);
+  padding-bottom:env(safe-area-inset-bottom)}
+.bottomnav .tab{background:none;border:none;cursor:pointer;color:var(--ink2);font-size:12.5px;font-weight:600;
+  min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 0 4px}
+.bottomnav .tab svg{width:22px;height:22px}
+.bottomnav .tab.on{color:var(--red)}
+footer.site{border-top:1px solid var(--line);padding:26px 16px 120px;color:var(--ink2);font-size:13.5px;max-width:1180px;margin:0 auto}
+footer.site .fbrand{font-family:var(--serif);font-size:18px;color:var(--ink);margin-bottom:4px}
+
 @media(min-width:1024px){
-  .wrap{max-width:1240px;padding:0 32px}
-  .hero{max-width:820px;padding-top:52px}
-  .hero h1{font-size:64px}
-  #p-home.on{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
-  #p-home .card{margin-bottom:0}
-  #p-home .card:nth-of-type(3),#p-home .card:nth-of-type(4){grid-column:1/-1}
-  #p-home .g4{grid-template-columns:1fr 1fr}
-  #p-sal.on{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}
-  #p-sal .card{margin-bottom:0}
-  #p-sal .card:first-child{position:sticky;top:84px}
-  #p-sal .row2{grid-template-columns:1fr}
-  #p-set.on{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-  #p-set .card{margin-bottom:0}
-  #p-set .card:nth-child(2){grid-column:1/-1;grid-row:2}
-  #p-set .card:nth-child(3){grid-column:2;grid-row:1}
+  .ov-big{font-size:64px}
+  .topbar{display:none}
+  .bottomnav{display:none}
+  .sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:232px;z-index:50;
+    border-right:1px solid var(--line);padding:30px 22px 24px;background:var(--paper)}
+  .sidebar .brand-row{display:flex;align-items:center;gap:10px}
+  .seal{width:30px;height:30px;border:1.5px solid var(--red);border-radius:4px;color:var(--red);
+    font-family:var(--serif);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .sidebar .brand{font-size:28px}
+  .side-plan{margin:12px 0 4px;color:var(--ink2);font-size:13.5px}
+  .side-nav{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column}
+  .side-nav .tab{background:none;border:none;cursor:pointer;text-align:left;color:var(--ink);
+    font-size:16px;font-weight:600;min-height:50px;display:flex;align-items:center;gap:12px;padding:8px 4px;position:relative}
+  .side-nav .tab svg{width:21px;height:21px;color:var(--ink2);flex:0 0 auto}
+  .side-nav .tab.on{color:var(--red)}
+  .side-nav .tab.on svg{color:var(--red)}
+  .side-nav .tab.on::after{content:"";position:absolute;right:2px;width:9px;height:9px;background:var(--red)}
+  .side-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;color:var(--ink2);font-size:13.5px;line-height:2}
+  .side-foot svg{width:16px;height:16px;vertical-align:-3px;margin-right:8px}
+  .maincol{margin-left:232px}
+  main{padding:34px 48px 70px;max-width:1220px;margin:0}
+  footer.site{padding:26px 48px 60px;max-width:1220px;margin:0}
+  .desk-top{display:flex;align-items:center;gap:14px}
+}
+
+/* ===== 總覽（本月帳目）===== */
+.ov-meta{color:var(--ink2);font-size:14.5px;margin-top:18px;display:flex;align-items:center;gap:10px;flex-wrap:nowrap;white-space:nowrap}
+.ov-meta input[type=month]{width:158px;flex:0 0 auto;min-height:44px;padding:6px 8px;font-size:14.5px}
+.ov-label{margin-top:34px;font-size:16px;font-weight:700;letter-spacing:.14em;color:var(--ink2)}
+.ov-big{font-family:var(--serif);font-size:50px;font-weight:700;line-height:1.15;letter-spacing:-.01em;margin:4px 0 14px}
+.ov-big-sm{font-size:38px}
+.ov-judge{font-size:17px;max-width:640px;margin:0 0 8px}
+.ov-assume{color:var(--ink2);font-size:14px;max-width:640px;margin:0 0 28px}
+.ov-cta{margin-bottom:36px}
+.ov-cta .btn{width:100%}
+@media(min-width:1024px){.ov-cta .btn{width:auto}}
+.ov-rows{border-top:1px solid var(--line)}
+.ov-row{width:100%;background:none;border:none;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 2px;min-height:58px;text-align:left}
+.ov-row .nm{font-size:16.5px;font-weight:600}
+.ov-row .sub{display:block;font-size:13px;color:var(--ink2);font-weight:400}
+.ov-row .amt{font-family:var(--serif);font-size:21px;font-weight:700}
+.ov-total{display:flex;align-items:center;justify-content:space-between;padding:17px 2px;border-bottom:1px solid var(--line)}
+.ov-total .nm{font-size:16.5px;font-weight:800}
+.ov-total .amt{font-family:var(--serif);font-size:23px;font-weight:800}
+.ov-law{color:var(--ink2);font-size:13.5px;margin-top:22px}
+.empty{padding:44px 0 20px;max-width:560px}
+.empty h2{font-size:28px;margin:0 0 10px}
+.empty p{color:var(--ink2);margin:0 0 24px;font-size:16px}
+
+/* ===== 頁面通用 ===== */
+.page-h{font-size:28px;margin:22px 0 6px;letter-spacing:.01em}
+.page-sub{color:var(--ink2);font-size:15px;margin:0 0 26px;max-width:640px}
+.sec{margin-top:38px}
+.sec>h3{font-size:19px;margin:0 0 4px}
+.sec .sec-note{color:var(--ink2);font-size:14px;margin:0 0 14px;max-width:640px}
+.rule{border:none;border-top:1px solid var(--line);margin:34px 0 0}
+.note{font-size:14px;color:var(--ink2);margin-top:10px;max-width:680px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:11px 0;font-size:15px;border-bottom:1px solid var(--line2)}
+.kv:last-child{border-bottom:none}
+.kv b{font-variant-numeric:tabular-nums}
+.entry-row{width:100%;background:none;border:none;border-bottom:1px solid var(--line);cursor:pointer;color:var(--ink);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 2px;min-height:60px;text-align:left}
+.entry-row .t{font-size:17px;font-weight:700}
+.entry-row .d{display:block;font-size:13.5px;color:var(--ink2);font-weight:400}
+.entry-row .arr{font-family:var(--serif);font-size:20px;color:var(--red)}
+
+/* ===== 按鈕（方角，禁膠囊）===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--red);cursor:pointer;
+  border-radius:4px;padding:13px 34px;min-height:50px;font-size:16px;font-weight:700;background:var(--red);color:#fff;
+  transition:background .15s}
+.btn:hover{background:var(--red-d)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink3)}
+.btn.ghost:hover{background:var(--paper2)}
+.btn.soft{background:var(--paper2);color:var(--ink);border-color:var(--line)}
+.btn.soft:hover{border-color:var(--field-line)}
+.btn.danger{background:transparent;color:var(--red);border-color:var(--line)}
+.btn.danger:hover{border-color:var(--red)}
+.btn.sm{padding:8px 18px;min-height:44px;font-size:14.5px}
+.btn.block{width:100%}
+@media(min-width:1024px){.btn.block{width:auto;min-width:240px}.ov-cta .btn{min-width:220px}}
+
+/* ===== 表單（框只准輸入區）===== */
+label.f{display:block;margin:16px 0 6px;font-size:13.5px;color:var(--ink2);font-weight:700;letter-spacing:.04em}
+input,select,textarea{width:100%;min-width:0;border:1px solid var(--field-line);border-radius:4px;
+  padding:11px 12px;min-height:48px;font-size:16px;background:var(--field);color:var(--ink);font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--red);outline-offset:1px;border-color:var(--red)}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--red);vertical-align:-4px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row2>div{min-width:0}
+@media(max-width:430px){.row2{grid-template-columns:1fr 1fr;gap:10px}}
+.form-cap{max-width:760px}
+.arow{margin-bottom:8px}.arow-r{display:flex;gap:8px}.arow-r input{flex:1}
+
+/* ===== 員工行 / 記錄行 ===== */
+.emp{display:flex;align-items:center;gap:14px;padding:16px 2px;border-bottom:1px solid var(--line)}
+.emp .seal-name{width:42px;height:42px;border:1.5px solid var(--ink3);border-radius:4px;flex:0 0 auto;
+  font-family:var(--serif);font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.emp .nm{font-weight:700;font-size:16.5px}
+.emp .sub{font-size:13.5px;color:var(--ink2)}
+.emp .go{margin-left:auto;flex:0 0 auto}
+.warn-text{color:var(--red);font-weight:700}
+.off-text{color:var(--ink3);font-weight:600}
+.rec{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line2);font-size:15px;gap:10px;min-height:52px}
+.rec:last-child{border-bottom:none}
+
+/* ===== 表格（帳簿格線，只留橫線）===== */
+.twrap{overflow-x:auto;max-width:100%;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:980px}
+th{color:var(--ink2);font-weight:700;padding:11px 10px;white-space:nowrap;border-bottom:2px solid var(--ink);
+  font-size:13px;letter-spacing:.05em;text-align:right}
+td{padding:12px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.l,th.l{text-align:left}
+tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+
+/* ===== 薪資條（白底單據，列印獨立）===== */
+.slip{border:1.5px solid #211D18;border-radius:2px;padding:26px 24px;max-width:680px;background:#fff;color:#211D18;margin-top:26px}
+.slip h2{text-align:center;margin:0 0 4px;font-size:25px;letter-spacing:.3em;text-indent:.3em}
+.slip .co{text-align:center;color:#57503F;font-size:13.5px;margin-bottom:16px}
+.slip table{min-width:0;width:100%;table-layout:fixed;font-size:14px}
+.slip td,.slip th{border:1px solid #B4A888;padding:8px 7px;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:480px){.slip{padding:20px 12px}.slip table{font-size:12.5px}.slip td,.slip th{padding:7px 5px}}
+.slip th{background:#FAF6EF;color:#211D18;border-bottom:1px solid #B4A888}
+.slip .slip-note{font-size:12px;color:#57503F;margin:12px 0 0}
+
+/* ===== 彈窗 / 提示 ===== */
+.mback{position:fixed;inset:0;background:rgba(33,29,24,.5);display:none;align-items:flex-end;justify-content:center;z-index:100}
+.mback.on{display:flex}
+.modal{background:var(--paper);border-top:3px solid var(--red);width:100%;max-width:560px;max-height:90vh;
+  overflow-y:auto;padding:26px 20px 34px;animation:up .22s}
+@keyframes up{from{transform:translateY(36px);opacity:0}}
+.modal h3{margin:0 0 8px;font-size:23px}
+@media(min-width:1024px){.mback{align-items:center}.modal{border:1px solid var(--line);border-top:3px solid var(--red);border-radius:6px;padding:30px 30px 34px}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--paper);
+  padding:12px 22px;border-radius:4px;font-size:14.5px;font-weight:600;z-index:200;display:none;max-width:92vw;text-align:center}
+@media(min-width:1024px){.toast{bottom:34px}}
+
+/* ===== 列印：只印薪資條 ===== */
+@media print{
+  .sidebar,.topbar,.bottomnav,.noprint,footer.site,.toast{display:none!important}
+  body{background:#fff}
+  .maincol{margin-left:0}
+  main{padding:0;max-width:none}
+  .panel{display:none!important}
+  #p-slip{display:block!important}
+  .slip{border-color:#000;margin:0 auto}
 }
 </style>
 </head>
 <body>
-<header class="top noprint"><div class="wrap top-in">
-  <div class="logo">薪算通<span class="dot">.</span></div>
-  <span class="badge" id="planBadge">載入中</span>
-  <div class="top-sp"></div>
-  <button class="btn sm ghost" onclick="openRedeem()">兌換碼</button>
-</div>
-<div class="wrap"><nav class="tabs noprint" id="tabs">
-  <button class="tab on" data-p="home">總覽</button>
-  <button class="tab" data-p="emp">員工</button>
-  <button class="tab" data-p="att">出勤</button>
-  <button class="tab" data-p="sal">薪資表</button>
-  <button class="tab" data-p="slip">薪資條</button>
-  <button class="tab" data-p="set">設定</button>
-</nav></div></header>
-<main class="wrap">
+<!-- 桌機側邊欄 -->
+<aside class="sidebar noprint">
+  <div class="brand-row"><span class="seal">算</span><span class="brand">薪算通</span></div>
+  <div class="side-plan" id="sidePlan">載入中</div>
+  <nav class="side-nav" id="sideNav">
+    <button class="tab on" data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>總覽</button>
+    <button class="tab" data-p="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 14.9c1.6.8 2.5 2.5 2.5 5.1"/></svg>員工</button>
+    <button class="tab" data-p="att"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/></svg>出勤</button>
+    <button class="tab" data-p="sal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16"/><path d="M3 9.3h18M3 14.6h18M9.5 4v16M16 4v16"/></svg>薪資表</button>
+    <button class="tab" data-p="slip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-2-1.4L14 21l-2-1.4L10 21l-2-1.4L6 21z"/><path d="M9 8h6M9 12h6"/></svg>薪資條</button>
+    <button class="tab" data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>設定</button>
+  </nav>
+  <div class="side-foot">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg><span id="sideLaw">115 年官方版</span></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14"/><path d="M3 7l9 6 9-6"/></svg><a href="mailto:mumu9988@muse.ai">聯絡信箱</a></div>
+  </div>
+</aside>
 
-<!-- 總覽 -->
+<div class="maincol">
+<!-- 手機頂欄 -->
+<header class="topbar noprint"><div class="top-in">
+  <div class="brand">薪算通</div>
+  <span class="stamp" id="planBadge">載入中</span>
+  <div class="top-sp"></div>
+  <button class="redeem-link" id="redeemTopBtn" onclick="openRedeem()">兌換碼</button>
+</div></header>
+
+<main>
+<!-- 總覽：本月帳目 -->
 <section class="panel on" id="p-home">
-  <div class="hero">
-    <span class="announce"><i></i>小店專用・免 Excel・免登入</span>
-    <h1>手機就能算薪水，<br><em>不用 Excel 了。</em></h1>
-    <p>勞健保、勞退 6%、加班費、特休自動算。法規每年自動更新，不用再手動改級距表。</p>
-    <div class="cta-row">
-      <button class="btn" onclick="go('emp')">＋ 新增員工</button>
-      <button class="btn ghost" onclick="go('att')">填本月出勤</button>
-    </div>
-    <div class="trust">
-      <span class="stars">★★★★★</span>
-      <span class="faces"><span style="background:var(--p-blue)">店</span><span style="background:var(--p-green)">診</span><span style="background:var(--p-peach)">餐</span><span style="background:var(--p-lemon)">10+</span></span>
-      <small>同類 Excel 工具已售 54 件・5 星口碑<br>小店老闆、診所、人資都在找更好的算法</small>
-    </div>
-  </div>
-  <div class="card"><h3>本月快照 <span class="chip" id="snapMonth"></span></h3>
-    <div class="grid g4" id="snapGrid"></div>
-    <div class="note" id="snapNote"></div>
-  </div>
-  <div class="card"><h3><span class="eyebrow">Why switch</span>為什麼比 Excel 好用</h3>
-    <div class="feat blue"><div class="old"><b>Excel</b>公式常被手滑改壞，一壞整月重算</div><div class="new"><b>薪算通</b>公式鎖死，改不壞</div></div>
-    <div class="feat green"><div class="old"><b>Excel</b>手機版難填，出勤還在用紙抄</div><div class="new"><b>薪算通</b>手機直接填出勤</div></div>
-    <div class="feat peach"><div class="old"><b>Excel</b>買斷後每年級距自己手動改</div><div class="new"><b>薪算通</b>法規每年自動更新</div></div>
-    <div class="feat pink"><div class="old"><b>Excel</b>薪資表誰打開都看得到</div><div class="new"><b>薪算通</b>員工只能看自己的薪資條</div></div>
-  </div>
-  <div class="card"><h3><span class="eyebrow">Compliance</span>法規狀態</h3><div id="lawStatus"></div></div>
+  <div id="ovBody"></div>
 </section>
 
 <!-- 員工 -->
 <section class="panel" id="p-emp">
-  <div class="card"><h3>員工名單 <span class="chip" id="empCount"></span></h3><div id="empList"></div>
-    <div style="margin-top:12px"><button class="btn block" onclick="openEmp()">＋ 新增員工</button></div>
-  </div>
-  <div class="disclaimer">投保薪資預設依「本薪＋經常性津貼」自動對照 115 年分級表（介於兩級距間取較高者），也可手動覆寫。月薪不得低於最低工資 29,500 元，系統會自動提醒。</div>
+  <h2 class="page-h">員工</h2>
+  <p class="page-sub"><span id="empCount"></span>。投保薪資依「本薪＋經常性津貼＋全勤獎金」自動對照分級表，介於兩級距間取較高者，也可以手動覆寫。</p>
+  <div id="empList"></div>
+  <div style="margin-top:26px"><button class="btn block" onclick="openEmp()">＋ 新增員工</button></div>
+  <p class="note" id="empNote"></p>
 </section>
 
 <!-- 出勤 -->
 <section class="panel" id="p-att">
-  <div class="card"><h3>出勤記錄</h3>
+  <h2 class="page-h">出勤</h2>
+  <p class="page-sub">選月份和員工，把請假、加班、遲到一筆一筆加進來，薪資會自動跟著算。</p>
+  <div class="form-cap">
     <div class="row2">
       <div><label class="f">月份</label><input type="month" id="attMonth"></div>
       <div><label class="f">員工</label><select id="attEmp"></select></div>
     </div>
-    <hr class="hr">
-    <label class="f">請假（時數）</label>
-    <div class="row2">
-      <div><select id="lvType"><option value="personal">事假（全扣）</option><option value="sick">病假（半薪）</option><option value="annual">特休（不扣薪）</option><option value="other">其他假（不扣薪）</option></select></div>
-      <div><input type="number" id="lvHours" min="0" step="0.5" placeholder="時數，如 8"></div>
+    <div class="sec"><h3>請假</h3>
+      <div class="row2">
+        <div><label class="f">假別</label><select id="lvType"><option value="personal">事假（全扣）</option><option value="sick">病假（半薪）</option><option value="annual">特休（不扣薪）</option><option value="other">其他假（不扣薪）</option></select></div>
+        <div><label class="f">時數</label><input type="number" id="lvHours" min="0" step="0.5" placeholder="如 8"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn soft sm" onclick="addLeave()">＋ 加入請假</button></div>
     </div>
-    <div style="margin-top:8px"><button class="btn soft sm" onclick="addLeave()">＋ 加入請假</button></div>
-    <hr class="hr">
-    <label class="f">加班（時數）</label>
-    <div class="row2">
-      <div><select id="otType"><option value="weekday">平日延長工時</option><option value="restday">休息日加班</option><option value="holiday">例假日加班（另給補假）</option><option value="national">國定假日加班（另給補假）</option></select></div>
-      <div><input type="number" id="otHours" min="0" step="0.5" placeholder="時數，如 2"></div>
+    <div class="sec"><h3>加班</h3>
+      <p class="sec-note">平日／休息日加班前 2 小時 ×4/3、之後 ×5/3（休息日 9–12 小時 ×8/3）。例假日／國定假日出勤 8 小時內固定加發 1 日工資，超過部分另計；請填出勤天數。跨日請分開輸入。</p>
+      <div class="row2">
+        <div><label class="f">類型</label><select id="otType"><option value="weekday">平日延長工時</option><option value="restday">休息日加班</option><option value="holiday">例假日加班（另給補假）</option><option value="national">國定假日加班（另給補假）</option></select></div>
+        <div><label class="f">時數</label><input type="number" id="otHours" min="0" step="0.5" placeholder="如 2"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">例假／國定出勤天數</label><input type="number" id="otDays" min="0" step="1" placeholder="例假／國定才填，如 1"></div>
+        <div></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn soft sm" onclick="addOT()">＋ 加入加班</button></div>
     </div>
-    <div class="note">平日加班前 2 小時 ×1.34、之後 ×1.67；休息日前 2 小時 ×1.34、3–8 小時 ×1.67、9–12 小時 ×2.67。跨日請分開輸入。</div>
-    <div style="margin-top:8px"><button class="btn soft sm" onclick="addOT()">＋ 加入加班</button></div>
-    <hr class="hr">
-    <label class="f">遲到（分鐘，不扣薪緩衝可在設定調整）</label>
-    <div class="row2"><div><input type="number" id="lateMin" min="0" step="1" placeholder="分鐘"></div>
-    <div><button class="btn soft sm" style="margin-top:2px" onclick="addLate()">＋ 加入遲到</button></div></div>
-    <hr class="hr">
-    <h3 style="font-size:16px">本月記錄</h3><div id="attList"></div>
+    <div class="sec"><h3>遲到</h3>
+      <div class="row2">
+        <div><label class="f">分鐘</label><input type="number" id="lateMin" min="0" step="1" placeholder="分鐘"></div>
+        <div><label class="f">&nbsp;</label><button class="btn soft sm" onclick="addLate()">＋ 加入遲到</button></div>
+      </div>
+    </div>
+    <div class="sec"><h3>獎金</h3>
+      <p class="sec-note">年終、績效、三節等非每月給付獎金填這裡。全年累計超過健保投保金額 4 倍的部分，自動扣二代健保補充保費 2.11%；單次達起扣門檻自動代扣所得稅 5%（員工設定可關閉代扣）。</p>
+      <div class="row2">
+        <div><label class="f">本月獎金（元）</label><input type="number" id="bonusAmt" min="0" step="1" placeholder="如 300000"></div>
+        <div><label class="f">&nbsp;</label><button class="btn soft sm" onclick="saveBonus()">儲存獎金</button></div>
+      </div>
+    </div>
+    <hr class="rule">
+    <div class="sec"><h3>本月記錄</h3><div id="attList"></div></div>
   </div>
 </section>
 
 <!-- 薪資表 -->
 <section class="panel" id="p-sal">
-  <div class="card"><h3>薪資試算</h3>
-    <div class="row2">
-      <div><label class="f">月份</label><input type="month" id="salMonth"></div>
-      <div><label class="f">&nbsp;</label><button class="btn block" onclick="calcSalary()">一鍵試算</button></div>
-    </div>
-    <div class="note">試算＝本薪＋津貼＋全勤＋加班費 − 請假扣薪 − 勞保 − 健保 − 勞退自提。雇主負擔另計（總覽可看）。</div>
+  <h2 class="page-h">薪資表</h2>
+  <p class="page-sub">實發＝本薪＋津貼＋全勤＋加班費＋獎金，扣掉請假、勞就保、健保、補充保費、代扣所得稅和勞退自提。雇主負擔另外列在最右欄，含雇主補充保費差額。</p>
+  <div class="row2 form-cap">
+    <div><label class="f">月份</label><input type="month" id="salMonth"></div>
+    <div><label class="f">&nbsp;</label><button class="btn block" onclick="calcSalary()">一鍵試算</button></div>
   </div>
-  <div class="card"><div class="twrap"><table id="salTable"><thead><tr>
-    <th class="l">員工</th><th>應發</th><th>勞保</th><th>健保</th><th>勞退自提</th><th>請假扣薪</th><th>加班費</th><th>實發</th><th>雇主負擔</th>
-  </tr></thead><tbody><tr><td colspan="9" class="l" style="text-align:center;color:var(--ink3)">按「一鍵試算」開始</td></tr></tbody></table></div>
-  <div class="note">尾差 1 元為四捨五入所致。雇主負擔＝勞保雇主＋墊償基金＋健保雇主＋勞退 6%＋職災。</div></div>
+  <div class="twrap"><table id="salTable"><thead><tr>
+    <th class="l">員工</th><th>應發</th><th>獎金</th><th>勞就保</th><th>健保</th><th>補充保費</th><th>代扣稅</th><th>勞退自提</th><th>請假扣薪</th><th>加班費</th><th>實發</th><th>雇主負擔</th>
+  </tr></thead><tbody><tr><td colspan="12" class="l" style="color:var(--ink3)">按「一鍵試算」開始</td></tr></tbody></table></div>
+  <p class="note" id="salNote">手機可左右滑看全部欄位。尾差 1 元為四捨五入所致。雇主負擔＝勞就保雇主＋墊償基金＋健保雇主＋勞退 6%＋職災，合計欄另加雇主補充保費差額。</p>
 </section>
 
 <!-- 薪資條 -->
 <section class="panel" id="p-slip">
-  <div class="card noprint"><h3>薪資條</h3>
-    <div class="row2">
+  <div class="noprint">
+    <h2 class="page-h">薪資條</h2>
+    <p class="page-sub">選員工和月份，產生後可以列印或存成 PDF，交給員工本人。</p>
+    <div class="row2 form-cap">
       <div><label class="f">員工</label><select id="slipEmp"></select></div>
       <div><label class="f">月份</label><input type="month" id="slipMonth"></div>
     </div>
-    <div style="margin-top:12px;display:flex;gap:8px">
-      <button class="btn block" onclick="renderSlip()">產生薪資條</button>
-      <button class="btn ghost block" onclick="window.print()">列印 / 存 PDF</button>
+    <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="renderSlip()">產生薪資條</button>
+      <button class="btn ghost" onclick="window.print()">列印 / 存 PDF</button>
     </div>
   </div>
-  <div id="payslipPrint"><div class="slip" id="slipBody"><p style="text-align:center;color:#888">選擇員工與月份後按「產生薪資條」</p></div></div>
+  <div id="payslipPrint"><div class="slip" id="slipBody"><p style="text-align:center;color:#6E6659;margin:8px 0">選擇員工與月份後按「產生薪資條」</p></div></div>
 </section>
 
-<!-- 設定 -->
+<!-- 設定（含手機「更多」入口） -->
 <section class="panel" id="p-set">
-  <div class="card"><h3>方案與兌換碼</h3><div id="planBox"></div>
-    <div style="margin-top:10px"><button class="btn ghost sm" onclick="openRedeem()">輸入兌換碼</button></div>
+  <h2 class="page-h">設定</h2>
+  <button class="entry-row" onclick="go('slip')"><span><span class="t">薪資條</span><span class="d">產生、列印或存 PDF，交給員工本人</span></span><span class="arr">→</span></button>
+
+  <div class="sec"><h3>方案與兌換碼</h3><div id="planBox"></div>
+    <div style="margin-top:16px"><button class="btn ghost sm" id="redeemSetBtn" onclick="openRedeem()">輸入兌換碼</button></div>
   </div>
-  <div class="card"><h3><span class="eyebrow">Admin</span>參數後台</h3>
+
+  <div class="sec"><h3>法規狀態</h3><div id="lawStatus"></div></div>
+
+  <hr class="rule">
+  <div class="sec"><h3>參數後台</h3>
+    <p class="sec-note">官方每年更新法規時，一鍵套用新版即可。你也可以自己改任何數值，試算會即時跟著變。</p>
     <div class="kv"><span>目前版本</span><b id="setVer"></b></div>
-    <div class="note">官方每年更新法規時，這裡會出現新版，一鍵套用即可。你也可以自己改任何數值，試算會即時跟著變。</div>
-    <div style="margin:10px 0"><button class="btn soft sm" onclick="resetSettings()">↺ 套用官方最新版</button></div>
-    <hr class="hr">
-    <div class="eyebrow">Rates</div>
-    <div class="row2">
-      <div><label class="f">最低工資（月薪）</label><input type="number" id="sMinWage" min="0"></div>
-      <div><label class="f">勞保費率 %</label><input type="number" id="sLaborRate" step="0.01" min="0"></div>
+    <div style="margin:16px 0 4px"><button class="btn soft sm" onclick="resetSettings()">↺ 套用官方最新版</button></div>
+    <div class="form-cap">
+      <label class="f">費率</label>
+      <div class="row2">
+        <div><label class="f">最低工資（月薪）</label><input type="number" id="sMinWage" min="0"></div>
+        <div><label class="f">最低工資（時薪）</label><input type="number" id="sMinHourly" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">勞保普通事故費率 %</label><input type="number" id="sLaborOrdRate" step="0.01" min="0"></div>
+        <div><label class="f">就業保險費率 %</label><input type="number" id="sEmpRate" step="0.01" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">補充保費費率 %</label><input type="number" id="sSuppRate" step="0.01" min="0"></div>
+        <div><label class="f">代扣稅起扣門檻（元）</label><input type="number" id="sTaxThreshold" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">健保費率 %</label><input type="number" id="sHiRate" step="0.01" min="0"></div>
+        <div><label class="f">勞退雇主提繳 %</label><input type="number" id="sPensionRate" step="0.1" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">墊償基金費率 %</label><input type="number" id="sPadRate" step="0.001" min="0"></div>
+        <div><label class="f">職災總費率 %（含上下班災害 0.07%）</label><input type="number" id="sInjRate" step="0.01" min="0"></div>
+      </div>
+      <p class="note">分擔比（勞就保個人 20%／雇主 70%、健保個人 30%／雇主 60%×1.56）為法定，不開放修改。職災總費率依行業別約 0.12%–0.96%，平均 0.21%（含上下班災害 0.07%），請依勞保局核定費率填寫。自訂參數會套用到所有月份；按「套用官方最新版」清除自訂後，依薪資月份自動切換 115／116 年版。</p>
+      <label class="f">加班倍率</label>
+      <div class="row2">
+        <div><label class="f">平日延長 前2小時</label><input type="number" id="sOtW1" step="0.01" min="0"></div>
+        <div><label class="f">平日延長 第3小時起</label><input type="number" id="sOtW2" step="0.01" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">休息日 前2小時</label><input type="number" id="sOtR1" step="0.01" min="0"></div>
+        <div><label class="f">休息日 3–8小時</label><input type="number" id="sOtR2" step="0.01" min="0"></div>
+      </div>
+      <div class="row2">
+        <div><label class="f">休息日 9–12小時</label><input type="number" id="sOtR3" step="0.01" min="0"></div>
+        <div><label class="f">例假／國定</label><input type="text" value="8小時內加發1日（法定）" disabled></div>
+      </div>
+      <label class="f">扣薪</label>
+      <div class="row2">
+        <div><label class="f">時薪除數（月薪÷？）</label><input type="number" id="sHourlyDiv" step="1" min="1"></div>
+        <div><label class="f">病假給薪比例 %</label><input type="number" id="sSickRatio" step="1" min="0" max="100"></div>
+      </div>
+      <label class="f">特休對照（滿 X 個月 → Y 天）</label>
+      <div id="annualEd"></div>
+      <div style="margin-top:12px"><button class="btn soft sm" onclick="addAnnualRow()">＋ 新增一列</button></div>
+      <label class="f">投保分級表</label>
+      <label class="f">勞保投保薪資分級（一般）</label><textarea id="sLaborLevels" rows="2"></textarea>
+      <label class="f">勞保分級（部分工時）</label><textarea id="sPartLevels" rows="2"></textarea>
+      <label class="f">健保投保金額分級</label><textarea id="sHiLevels" rows="2"></textarea>
+      <label class="f">勞退月提繳分級</label><textarea id="sPensionLevels" rows="2"></textarea>
+      <p class="note">逗號分隔、由小到大。月薪介於兩級距間取較高者；部分工時未達 11,100 以 11,100 計；職災、健保未達基本工資以基本工資計。</p>
+      <div style="margin-top:20px"><button class="btn block" onclick="saveSettings()">儲存參數</button></div>
     </div>
-    <div class="row2">
-      <div><label class="f">健保費率 %</label><input type="number" id="sHiRate" step="0.01" min="0"></div>
-      <div><label class="f">勞退雇主提繳 %</label><input type="number" id="sPensionRate" step="0.1" min="0"></div>
-    </div>
-    <div class="row2">
-      <div><label class="f">墊償基金費率 %</label><input type="number" id="sPadRate" step="0.001" min="0"></div>
-      <div><label class="f">職災費率 %（依行業）</label><input type="number" id="sInjRate" step="0.01" min="0"></div>
-    </div>
-    <div class="note">分擔比（勞保個人 20%／雇主 70%、健保個人 30%／雇主 60%×1.56）為法定，不開放修改。</div>
-    <hr class="hr">
-    <div class="eyebrow">Overtime</div>
-    <div class="row2">
-      <div><label class="f">平日延長 前2小時</label><input type="number" id="sOtW1" step="0.01" min="0"></div>
-      <div><label class="f">平日延長 第3小時起</label><input type="number" id="sOtW2" step="0.01" min="0"></div>
-    </div>
-    <div class="row2">
-      <div><label class="f">休息日 前2小時</label><input type="number" id="sOtR1" step="0.01" min="0"></div>
-      <div><label class="f">休息日 3–8小時</label><input type="number" id="sOtR2" step="0.01" min="0"></div>
-    </div>
-    <div class="row2">
-      <div><label class="f">休息日 9–12小時</label><input type="number" id="sOtR3" step="0.01" min="0"></div>
-      <div><label class="f">例假日／國定假日</label><input type="number" id="sOtH" step="0.01" min="0"></div>
-    </div>
-    <hr class="hr">
-    <div class="eyebrow">Deduction</div>
-    <div class="row2">
-      <div><label class="f">時薪除數（月薪÷？）</label><input type="number" id="sHourlyDiv" step="1" min="1"></div>
-      <div><label class="f">病假給薪比例 %</label><input type="number" id="sSickRatio" step="1" min="0" max="100"></div>
-    </div>
-    <hr class="hr">
-    <div class="eyebrow">Annual leave</div>
-    <label class="f">特休對照（滿 X 個月 → Y 天）</label>
-    <div id="annualEd"></div>
-    <div style="margin-top:8px"><button class="btn soft sm" onclick="addAnnualRow()">＋ 新增一列</button></div>
-    <hr class="hr">
-    <div class="eyebrow">Levels</div>
-    <label class="f">勞保投保薪資分級（一般）</label><textarea id="sLaborLevels" rows="2"></textarea>
-    <label class="f">勞保分級（部分工時）</label><textarea id="sPartLevels" rows="2"></textarea>
-    <label class="f">健保投保金額分級</label><textarea id="sHiLevels" rows="2"></textarea>
-    <label class="f">勞退月提繳分級</label><textarea id="sPensionLevels" rows="2"></textarea>
-    <div class="note">逗號分隔、由小到大。月薪介於兩級距間取較高者；部分工時未達 11,100 以 11,100 計；職災、健保未達基本工資以基本工資計。</div>
-    <div style="margin-top:14px"><button class="btn block" onclick="saveSettings()">儲存參數</button></div>
   </div>
-  <div class="card"><h3>資料備份</h3>
-    <p style="font-size:13px;color:var(--ink2)">所有資料只存在這台裝置的瀏覽器。換手機／清資料前請先匯出備份。</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+
+  <hr class="rule">
+  <div class="sec"><h3>資料備份</h3>
+    <p class="sec-note">所有資料只存在這台裝置的瀏覽器。換手機或清除資料前，請先匯出備份。</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn soft sm" onclick="exportData()">匯出備份</button>
       <button class="btn soft sm" onclick="document.getElementById('impFile').click()">匯入備份</button>
       <input type="file" id="impFile" accept=".json" style="display:none" onchange="importData(this)">
       <button class="btn danger sm" onclick="wipe()">清除全部資料</button>
     </div>
   </div>
-  <div class="disclaimer"><b>免責聲明：</b>本工具依公開法規公式試算，僅供薪資作業參考，不構成法律意見。實際投保、給付以勞保局、健保署核定為準；給付爭議請洽勞工局或 1955 專線。業者應自行確認法規適用。</div>
+  <p class="note" style="margin-top:34px"><b>免責聲明：</b>本工具依公開法規公式試算，僅供薪資作業參考，不構成法律意見。實際投保、給付以勞保局、健保署核定為準；給付爭議請洽勞工局或 1955 專線。本工具適用一般工時，只做試算不做申報；業者應自行確認法規適用。</p>
 </section>
 </main>
+
+<footer class="site noprint">
+  <div class="fbrand">薪算通</div>
+  <div>小店專用薪資計算・一般工時適用・只算不申報<br>免 Excel・免登入・資料只存你的裝置・年費 NT$1,200／公司・法規每年自動更新</div>
+  <div style="margin-top:8px">聯絡我們：<a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></div>
+</footer>
+</div>
+
+<!-- 手機底部導覽 -->
+<nav class="bottomnav noprint" id="bottomNav">
+  <button class="tab on" data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>總覽</button>
+  <button class="tab" data-p="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 14.9c1.6.8 2.5 2.5 2.5 5.1"/></svg>員工</button>
+  <button class="tab" data-p="att"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4M9 16l2 2 4-4"/></svg>出勤</button>
+  <button class="tab" data-p="sal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16"/><path d="M3 9.3h18M3 14.6h18M9.5 4v16M16 4v16"/></svg>薪資表</button>
+  <button class="tab" data-p="set"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>更多</button>
+</nav>
 
 <!-- modal -->
 <div class="mback" id="mback"><div class="modal" id="modalBox"></div></div>
 <div class="toast" id="toast"></div>
-<footer class="site"><div class="wrap">
-  <div style="font-family:var(--serif);font-size:18px;color:var(--ink);margin-bottom:6px">薪算通</div>
-  <div>小店專用薪資計算・免 Excel・免登入・資料只存你的裝置<br>年費 NT$1,200／公司・法規每年自動更新</div>
-  <div style="margin-top:8px">聯絡我們：<a href="mailto:mumu9988@muse.ai">mumu9988@muse.ai</a></div>
-</div></footer>
 <script>
-/* ===== 薪算通 v1：法規引擎＋參數後台 =====
-   DEFAULTS ＝官方 115 年版（我每年更新）；
-   顧客在「設定」後台改的數值存入 DB.settings，引擎一律讀 S()（自訂優先、預設遞補）。
-   每年法規更新時，顧客按「套用官方最新版」即生效。 */
-const DEFAULTS = {
-  ver: "115", verLabel: "115年（2026）官方版",
-  minWage: 29500, minHourly: 196,
-  laborRate: 0.125, laborEmpShare: 0.20, laborComShare: 0.70,
-  padFundRate: 0.00025,
-  hiRate: 0.0517, hiEmpShare: 0.30, hiComShare: 0.60, hiDepFactor: 1.56,
-  pensionRate: 0.06, injRate: 0.0014,
-  hourlyDivisor: 240, sickPayRatio: 0.5,
-  partTimeFloor: 11100, // 部分工時勞保未達此金額以此申報（勞保局規定）
-  otWeekday: [1.34, 1.67], otRestday: [1.34, 1.67, 2.67], otHoliday: 2, otNational: 2,
-  annualTable: [[6,3],[12,7],[24,10],[36,14],[60,15],[120,16]], // [滿月數, 天數]
-  laborLevels: [29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800],
-  partLevels: [1500,3000,4500,6000,7500,8700,9900,11100,12540,13500,15840,16500,17280,17880,19047,20008,21009,22000,23100,24000,25250,26400,27600,28590],
-  hiLevels: [29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000,156400,162800,169200,175600,182000,189500,197000,204500,212000,219500,228200,236900,245600,254300,263000,273000,283000,293000,303000,313000],
-  pensionLevels: [1500,3000,4500,6000,7500,8700,9900,11100,12540,13500,15840,16500,17280,17880,19047,20008,21009,22000,23100,24000,25250,26400,27600,28590,29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000],
-  maxLabor: 45800, maxPension: 150000
+/* ===== 薪算通法規引擎：依薪資月份自動切換 115／116 年參數 =====
+   2026 年及以前月份用 115 年版，2027 年起用 116 年版。
+   116 年健保分級表與就保上限為預告草案值，介面註明待正式公告。
+   顧客自訂參數存 DB.settings（只存與官方版不同的欄位），套用到所有月份；
+   按「套用官方最新版」清除自訂後，恢復依月份自動切換。 */
+const HI_LEVELS_115 = [29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000,156400,162800,169200,175600,182000,189500,197000,204500,212000,219500,228200,236900,245600,254300,263000,273000,283000,293000,303000,313000];
+const PENSION_LEVELS_115 = [1500,3000,4500,6000,7500,8700,9900,11100,12540,13500,15840,16500,17280,17880,19047,20008,21009,22000,23100,24000,25250,26400,27600,28590,29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600,53000,55400,57800,60800,63800,66800,69800,72800,76500,80200,83900,87600,92100,96600,101100,105600,110100,115500,120900,126300,131700,137100,142500,147900,150000];
+const PART_LEVELS_115 = [1500,3000,4500,6000,7500,8700,9900,11100,12540,13500,15840,16500,17280,17880,19047,20008,21009,22000,23100,24000,25250,26400,27600,28590];
+const PARAMS = {
+  "115": {
+    ver: "115", verLabel: "115年（2026）官方版", pendingNote: "",
+    minWage: 29500, minHourly: 196,
+    laborOrdinaryRate: 0.115, employmentRate: 0.01,
+    laborEmpShare: 0.20, laborComShare: 0.70, padFundRate: 0.00025,
+    hiRate: 0.0517, hiEmpShare: 0.30, hiComShare: 0.60, hiDepFactor: 1.56,
+    pensionRate: 0.06, injRate: 0.0021, suppRate: 0.0211,
+    taxThreshold: 90501, taxRate: 0.05,
+    hourlyDivisor: 240, sickPayRatio: 0.5, partTimeFloor: 11100,
+    otWeekday: [4/3, 5/3], otRestday: [4/3, 5/3, 8/3],
+    annualTable: [[6,3],[12,7],[24,10],[36,14],[60,15],[120,16]],
+    laborLevels: [29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800],
+    employmentLevels: [29500,30300,31800,33300,34800,36300,38200,40100,42000,43900,45800],
+    partLevels: PART_LEVELS_115, hiLevels: HI_LEVELS_115, pensionLevels: PENSION_LEVELS_115,
+    maxLabor: 45800, maxEmployment: 45800, maxPension: 150000
+  },
+  "116": {
+    ver: "116", verLabel: "116年（2027）官方版",
+    pendingNote: "健保分級表與就保上限為預告草案值，待正式公告後更新",
+    minWage: 30900, minHourly: 205,
+    laborOrdinaryRate: 0.12, employmentRate: 0.01,
+    laborEmpShare: 0.20, laborComShare: 0.70, padFundRate: 0.00025,
+    hiRate: 0.0517, hiEmpShare: 0.30, hiComShare: 0.60, hiDepFactor: 1.56,
+    pensionRate: 0.06, injRate: 0.0021, suppRate: 0.0211,
+    taxThreshold: 90501, taxRate: 0.05,
+    hourlyDivisor: 240, sickPayRatio: 0.5, partTimeFloor: 11100,
+    otWeekday: [4/3, 5/3], otRestday: [4/3, 5/3, 8/3],
+    annualTable: [[6,3],[12,7],[24,10],[36,14],[60,15],[120,16]],
+    laborLevels: [30900,31800,33300,34800,36300,38200,40100,42000,43900,45800],
+    employmentLevels: [30900,31800,33300,34800,36300,38200,40100,42000,43900,45800,48200,50600],
+    partLevels: PART_LEVELS_115.concat([29500]),
+    hiLevels: [30900].concat(HI_LEVELS_115.filter(x=>x>=31800)),
+    pensionLevels: PENSION_LEVELS_115.map(x=>x===30300?30900:x),
+    maxLabor: 45800, maxEmployment: 50600, maxPension: 150000
+  }
 };
 const R = Math.round;
-function S(){ return Object.assign({}, DEFAULTS, DB.settings || {}); }
+function baseParams(month){
+  const y = month ? parseInt(String(month).slice(0,4),10) : new Date().getFullYear();
+  return PARAMS[y >= 2027 ? "116" : "115"];
+}
+function S(month){ return Object.assign({}, baseParams(month), DB.settings || {}); }
 function isCustomized(){ return !!(DB.settings && Object.keys(DB.settings).length); }
 function pickLevel(levels, amount){ for(const l of levels){ if(amount <= l) return l; } return levels[levels.length-1]; }
-function laborLevelFor(wage){
-  const s = S();
+function laborLevelFor(wage, s){
+  s = s || S();
   if(wage >= s.minWage) return pickLevel(s.laborLevels, wage);
+  // 部分工時低級距上限以上、未達最低工資者，照第1級投保
+  if(wage > s.partLevels[s.partLevels.length-1]) return s.laborLevels[0];
+  return Math.max(pickLevel(s.partLevels, wage), s.partTimeFloor);
+}
+function employmentLevelFor(wage, s){
+  if(wage >= s.minWage) return pickLevel(s.employmentLevels, wage);
+  if(wage > s.partLevels[s.partLevels.length-1]) return s.employmentLevels[0];
   return Math.max(pickLevel(s.partLevels, wage), s.partTimeFloor);
 }
 
@@ -396,40 +501,72 @@ function loadDB(){
   try{
     const d = JSON.parse(localStorage.getItem(DB_KEY));
     if(d && d.employees){
-      if(d.injRate !== undefined && !d.settings){ d.settings = { injRate: d.injRate/100 }; delete d.injRate; } // 舊版遷移
+      if(d.injRate !== undefined && !d.settings){ d.settings = { injRate: d.injRate/100 }; delete d.injRate; }
+      d.settings = migrateSettings(d.settings);
       return d;
     }
   }catch(e){}
   return { employees: [], att: {}, settings: null, plan: null, seq: 1 };
+}
+/* 舊版 settings 是整包參數：只保留與 115 官方版不同的欄位當覆寫，
+   否則舊資料會擋住 116 年依月份自動切換。 */
+function migrateSettings(st){
+  if(!st || typeof st !== "object") return null;
+  const base = PARAMS["115"], out = {};
+  const map = { laborRate: null, otHoliday: null, otNational: null, ver: null, verLabel: null };
+  for(const k in st){
+    if(k in map) continue;
+    if(JSON.stringify(st[k]) !== JSON.stringify(base[k])) out[k] = st[k];
+  }
+  // 舊職災預設 0.14% 是漏含上下班災害的舊預設，不是顧客自訂，清掉改用新預設 0.21%
+  if(out.injRate === 0.0014) delete out.injRate;
+  return Object.keys(out).length ? out : null;
 }
 function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
 function uid(){ return "e" + (DB.seq++) + Date.now().toString(36); }
 function getEmp(id){ return DB.employees.find(e=>e.id===id); }
 function attOf(month, empId){
   const k = month+"|"+empId;
-  if(!DB.att[k]) DB.att[k] = { leaves:[], ot:{weekday:0,restday:0,holiday:0,national:0}, lateMin:0 };
-  return DB.att[k];
+  if(!DB.att[k]) DB.att[k] = { leaves:[], ot:{weekday:0,restday:0,holiday:0,national:0}, otDays:{holiday:0,national:0}, lateMin:0, bonus:0 };
+  const a = DB.att[k];
+  if(!a.otDays) a.otDays = { holiday:0, national:0 };
+  if(a.bonus === undefined) a.bonus = 0;
+  return a;
+}
+function yearBonus(empId, month){ // 全年累計獎金（含本月），補充保費 4 倍門檻用
+  const y = month.slice(0,4); let t = 0;
+  for(const k in DB.att){
+    if(k.startsWith(y+"-") && k.endsWith("|"+empId) && k.slice(0,7) <= month) t += DB.att[k].bonus || 0;
+  }
+  return t;
 }
 
-/* ===== 計算引擎（全讀 S()） ===== */
-function calcIns(laborWage, hiWage, pensionWage, hiDependents, pensionSelfPct){
-  const s = S();
-  const li = R(laborWage * s.laborRate);            // 勞保總保費
-  const laborEmp = R(li * s.laborEmpShare);
-  const laborCom = R(li * s.laborComShare);
-  const pad = R(laborWage * s.padFundRate);          // 墊償基金（雇主）
-  const hiBase = hiWage * s.hiRate;
-  const hiEmp = R(hiBase * s.hiEmpShare * (1 + hiDependents));
-  const hiCom = R(hiBase * s.hiComShare * s.hiDepFactor);
+/* ===== 計算引擎 =====
+   捨入：勞保/就保分開算分開四捨五入；健保本人先四捨五入再乘(1+眷屬，眷屬上限3口)；
+   補充保費元以下四捨五入；代扣所得稅元以下捨去（實務慣例）。 */
+function calcIns(s, laborWage, employmentWage, hiWage, pensionWage, hiDependents, pensionSelfPct, noEmployment){
+  const ordEmp = R(laborWage * s.laborOrdinaryRate * s.laborEmpShare);
+  const ordCom = R(laborWage * s.laborOrdinaryRate * s.laborComShare);
+  const empEmp = noEmployment ? 0 : R(employmentWage * s.employmentRate * s.laborEmpShare);
+  const empCom = noEmployment ? 0 : R(employmentWage * s.employmentRate * s.laborComShare);
+  const laborEmp = ordEmp + empEmp, laborCom = ordCom + empCom;
+  const pad = R(laborWage * s.padFundRate);
+  const hiOne = R(hiWage * s.hiRate * s.hiEmpShare);
+  const dep = Math.min(3, Math.max(0, hiDependents || 0));
+  const hiEmp = hiOne * (1 + dep);
+  const hiCom = R(hiWage * s.hiRate * s.hiComShare * s.hiDepFactor);
   const penCom = R(pensionWage * s.pensionRate);
   const penSelf = R(pensionWage * (pensionSelfPct/100));
-  const inj = R(Math.max(laborWage, s.minWage) * s.injRate); // 職災雇主全額，未達基本工資以基本工資計
-  return { laborEmp, laborCom, pad, hiEmp, hiCom, penCom, penSelf, inj,
+  const inj = R(Math.max(laborWage, s.minWage) * s.injRate);
+  return { laborEmp, laborCom, ordEmp, ordCom, empEmp, empCom, pad, hiEmp, hiOne, hiCom, penCom, penSelf, inj,
            comTotal: laborCom + pad + hiCom + penCom + inj };
 }
-function hourlyRateOf(emp){ return (emp.base + emp.allow) / S().hourlyDivisor; }
-function annualLeaveDays(hireDate, asOf){ // 特休天數（後台 annualTable 可調）
-  const s = S();
+function wageBaseOf(emp){ // 經常性給與：本薪+津貼+全勤（全勤不固定者可勾選排除）
+  return emp.base + emp.allow + (emp.fullBonusExclude ? 0 : (emp.fullBonus || 0));
+}
+function hourlyRateOf(emp, s){ return wageBaseOf(emp) / (s || S()).hourlyDivisor; }
+function annualLeaveDays(hireDate, asOf, s){
+  s = s || S();
   const h = new Date(hireDate), a = new Date(asOf);
   let m = (a.getFullYear()-h.getFullYear())*12 + (a.getMonth()-h.getMonth());
   if(a.getDate() < h.getDate()) m--;
@@ -440,59 +577,74 @@ function annualLeaveDays(hireDate, asOf){ // 特休天數（後台 annualTable �
   if(last && m >= last[0]) days = Math.min(30, last[1] + Math.floor((m - last[0]) / 12));
   return days;
 }
-function yearSickHours(empId, year){ // 年度病假累計時數
-  let t = 0;
-  for(const k in DB.att){ if(k.startsWith(year+"-") && k.endsWith("|"+empId)){
-    for(const l of DB.att[k].leaves) if(l.type==="sick") t += l.hours;
-  }}
-  return t;
+function suppPremiumEmp(s, hiWage, bonus, yearBonusTotal){ // 獎金逾投保金額4倍部分
+  if(!(bonus > 0)) return 0;
+  const excess = yearBonusTotal - hiWage * 4;
+  if(excess <= 0) return 0;
+  return R(Math.min(excess, bonus) * s.suppRate);
+}
+function employerSuppPremium(s, rows){ // 雇主差額：(薪資所得總額-投保金額總額)x費率，負數不計
+  const income = rows.reduce((a,r)=>a + r.payIncome, 0);
+  const insured = rows.reduce((a,r)=>a + r.hiWage, 0);
+  return income > insured ? R((income - insured) * s.suppRate) : 0;
+}
+function withholdingTax(s, taxableMonthly, bonus, taxMode){
+  if(taxMode === "none") return { tax: 0, taxMonthly: 0, taxBonus: 0 };
+  const raw = Math.floor(Math.max(0, taxableMonthly) * s.taxRate);
+  const taxMonthly = raw <= 2000 ? 0 : raw; // 應扣稅額不超過2,000免扣
+  const taxBonus = bonus >= s.taxThreshold ? Math.floor(bonus * s.taxRate) : 0;
+  return { tax: taxMonthly + taxBonus, taxMonthly, taxBonus };
+}
+function holidayOtPay(hr, hours, days, kind, s){
+  if(!(hours > 0)) return 0;
+  const d = days > 0 ? days : Math.ceil(hours / 8); // 舊資料無天數時以8小時1日推估
+  const avg = hours / d, dayPay = hr * 8;
+  let extra = 0;
+  if(avg > 8){
+    const over = avg - 8;
+    if(kind === "national") extra = hr * (Math.min(over,2) * 4/3 + Math.max(0,over-2) * 5/3);
+    else extra = hr * over * 2; // 例假日超過8小時加倍
+  }
+  return R(d * (dayPay + extra));
 }
 function calcOne(emp, month){
-  const s = S();
+  const s = S(month);
   const a = attOf(month, emp.id);
-  const hr = hourlyRateOf(emp);
-  // 投保薪資（自動對照或手動）
-  const wageBase = emp.base + emp.allow;
-  const laborWage = Math.min(emp.laborWage || laborLevelFor(wageBase), s.maxLabor);
+  const hr = hourlyRateOf(emp, s);
+  const wageBase = wageBaseOf(emp);
+  const laborWage = Math.min(emp.laborWage || laborLevelFor(wageBase, s), s.maxLabor);
+  const employmentWage = Math.min(emp.laborWage || employmentLevelFor(wageBase, s), s.maxEmployment);
   const hiWage = emp.hiWage || pickLevel(s.hiLevels, wageBase);
   const pensionWage = Math.min(emp.pensionWage || pickLevel(s.pensionLevels, wageBase), s.maxPension);
-  const ins = calcIns(laborWage, hiWage, pensionWage, emp.hiDep||0, emp.penSelf||0);
-  // 請假扣薪
+  const ins = calcIns(s, laborWage, employmentWage, hiWage, pensionWage, emp.hiDep||0, emp.penSelf||0, !!emp.noEmployment);
   let deduct = 0, sickH = 0, annualH = 0;
   for(const l of a.leaves){
     if(l.type==="personal") deduct += R(l.hours * hr);
     else if(l.type==="sick"){ deduct += R(l.hours * hr * s.sickPayRatio); sickH += l.hours; }
     else if(l.type==="annual") annualH += l.hours;
   }
-  // 全勤：115年新制，年病假≤80小時不扣，超過部分等比例扣
-  const y = month.slice(0,4);
-  const sickYear = yearSickHours(emp.id, y);
-  let fullBonus = emp.fullBonus || 0, fullDeduct = 0;
-  if(fullBonus > 0 && sickYear > 80){
-    const overH = sickYear - 80;
-    const thisOver = Math.min(sickH, overH);
-    const [yy,mm] = month.split("-").map(Number);
-    const workDays = countWorkdays(yy, mm);
-    fullDeduct = R(fullBonus / (workDays*8) * thisOver);
-  }
-  fullBonus -= fullDeduct;
-  // 加班費（倍率後台可調）
+  // 全勤：病假按日數比例扣（全勤/30x病假日數），不得超扣
+  const fullOrig = emp.fullBonus || 0;
+  const fullDeduct = fullOrig > 0 && sickH > 0 ? Math.min(fullOrig, R(fullOrig / 30 * (sickH / 8))) : 0;
+  const fullBonus = fullOrig - fullDeduct;
   const ot = a.ot;
-  const otPay = R(R(Math.min(ot.weekday,2) * hr * s.otWeekday[0]) + R(Math.max(0, ot.weekday-2) * hr * s.otWeekday[1]))
-              + R(R(Math.min(ot.restday,2) * hr * s.otRestday[0]) + R(Math.min(Math.max(0,ot.restday-2),6) * hr * s.otRestday[1]) + R(Math.max(0, ot.restday-8) * hr * s.otRestday[2]))
-              + R(ot.holiday * hr * s.otHoliday) + R(ot.national * hr * s.otNational);
+  const otPay = R(Math.min(ot.weekday,2) * hr * s.otWeekday[0] + Math.max(0, ot.weekday-2) * hr * s.otWeekday[1])
+              + R(Math.min(ot.restday,2) * hr * s.otRestday[0] + Math.min(Math.max(0,ot.restday-2),6) * hr * s.otRestday[1] + Math.max(0, ot.restday-8) * hr * s.otRestday[2])
+              + holidayOtPay(hr, ot.holiday, a.otDays.holiday, "holiday", s)
+              + holidayOtPay(hr, ot.national, a.otDays.national, "national", s);
+  const bonus = a.bonus || 0;
   const gross = emp.base + emp.allow + fullBonus;
-  const net = gross - deduct - ins.laborEmp - ins.hiEmp - ins.penSelf + otPay;
-  return { emp, month, hr: R(hr), gross, deduct, fullBonus, fullDeduct, otPay, net,
-           ...ins, laborWage, hiWage, pensionWage,
-           annualLeave: annualLeaveDays(emp.hire, month+"-28"), annualUsedH: annualH,
+  const suppEmp = suppPremiumEmp(s, hiWage, bonus, yearBonus(emp.id, month));
+  const taxableMonthly = gross + otPay - deduct - ins.penSelf; // 勞退自提不計入薪資所得
+  const tax = withholdingTax(s, taxableMonthly, bonus, emp.taxMode || "5pct");
+  const payIncome = gross + otPay + bonus - deduct; // 雇主補充保費差額的薪資所得總額
+  const net = gross + otPay + bonus - deduct - ins.laborEmp - ins.hiEmp - suppEmp - tax.tax - ins.penSelf;
+  return { emp, month, s, hr: R(hr), gross, deduct, fullBonus, fullDeduct, otPay, bonus, net,
+           suppEmp, tax: tax.tax, taxMonthly: tax.taxMonthly, taxBonus: tax.taxBonus, payIncome,
+           ...ins, laborWage, employmentWage, hiWage, pensionWage,
+           annualLeave: annualLeaveDays(emp.hire, month+"-28", s), annualUsedH: annualH,
            sickH, lateMin: a.lateMin,
            lowWage: wageBase < s.minWage };
-}
-function countWorkdays(y, m){
-  let c = 0; const d = new Date(y, m-1, 1);
-  while(d.getMonth()===m-1){ const w=d.getDay(); if(w!==0&&w!==6) c++; d.setDate(d.getDate()+1); }
-  return c;
 }
 const fmt = n => "NT$" + R(n).toLocaleString("en-US");
 
@@ -504,12 +656,14 @@ function parseLevels(text){
 function validateSettings(o){
   const errs = [];
   const pct = (k,label)=>{ const v=o[k]; if(!(v>0)) errs.push(label+"須大於 0"); };
-  pct("minWage","最低工資"); pct("laborRate","勞保費率"); pct("hiRate","健保費率");
+  pct("minWage","最低工資"); pct("minHourly","最低時薪");
+  pct("laborOrdinaryRate","勞保普通事故費率"); pct("hiRate","健保費率");
   pct("pensionRate","勞退提繳率"); pct("hourlyDivisor","時薪除數");
+  pct("suppRate","補充保費費率"); pct("taxThreshold","代扣稅起扣門檻");
+  if(!(o.employmentRate>=0)) errs.push("就保費率不可為負");
   if(!(o.sickPayRatio>=0&&o.sickPayRatio<=1)) errs.push("病假給薪比例須介於 0–1");
   const rates=(arr,label,n)=>{ if(!Array.isArray(arr)||arr.length!==n||!arr.every(x=>x>0)) errs.push(label+"須為"+n+"個正數"); };
   rates(o.otWeekday,"平日加班倍率",2); rates(o.otRestday,"休息日加班倍率",3);
-  if(!(o.otHoliday>0)||!(o.otNational>0)) errs.push("例假日／國定假日倍率須大於 0");
   const lv=(arr,label)=>{ if(!Array.isArray(arr)||arr.length<2) errs.push(label+"至少 2 個級距");
     else for(let i=1;i<arr.length;i++) if(!(arr[i]>arr[i-1])){ errs.push(label+"須由小到大排列"); break; } };
   lv(o.laborLevels,"勞保級距"); lv(o.partLevels,"部分工時級距"); lv(o.hiLevels,"健保級距"); lv(o.pensionLevels,"勞退級距");
@@ -524,8 +678,10 @@ function validateSettings(o){
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",2200); }
-function go(p){ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on", b.dataset.p===p));
+function go(p){ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",
+    b.dataset.p===p || (p==="slip" && b.dataset.p==="set" && b.closest(".bottomnav"))));
   document.querySelectorAll(".panel").forEach(s=>s.classList.toggle("on", s.id==="p-"+p));
+  if(p==="home") renderOverview();
   window.scrollTo({top:0}); }
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>go(b.dataset.p));
 
@@ -558,13 +714,25 @@ function planStatus(){
   if(te > now) return {label:"試用中", cls:"warn", detail:"免費試用至 "+new Date(te).toLocaleDateString("zh-TW")+"，到期後輸入兌換碼開通年費（NT$1,200／年）。"};
   return {label:"試用結束", cls:"warn", detail:"試用已結束。資料仍可查看與匯出備份；新增員工、薪資試算、薪資條需輸入兌換碼開通年費（NT$1,200／年／公司）。"};
 }
+function planShort(){
+  const now = Date.now();
+  if(DB.plan && DB.plan.token && DB.plan.until > now)
+    return isPaid() ? "年費會員・有效至 "+new Date(DB.plan.until).toLocaleDateString("zh-TW") : "年費會員・待連網驗證";
+  const te = trialEnd();
+  if(te > now) return "試用中・剩 "+Math.max(1, Math.ceil((te-now)/864e5))+" 天";
+  return "試用已結束";
+}
 function renderPlan(){
   const p = planStatus();
-  const b = $("#planBadge"); b.textContent = p.label; b.className = "badge "+p.cls;
-  $("#planBox").innerHTML = '<div class="kv"><span>目前方案</span><b>'+p.label+'</b></div><div class="note">'+p.detail+'</div>';
+  const b = $("#planBadge"); b.textContent = planShort(); b.className = "stamp"+(p.cls==="ok"?" ok":"");
+  const sp = $("#sidePlan"); if(sp) sp.textContent = planShort();
+  const member = !!(DB.plan && DB.plan.token && DB.plan.until > Date.now());
+  const rt = $("#redeemTopBtn"); if(rt) rt.textContent = member ? "續費" : "兌換碼";
+  const rs = $("#redeemSetBtn"); if(rs) rs.textContent = member ? "輸入兌換碼續費" : "輸入兌換碼";
+  $("#planBox").innerHTML = '<div class="kv"><span>目前方案</span><b>'+esc(planShort())+'</b></div><div class="note">'+p.detail+'</div>';
 }
 function openRedeem(){
-  openModal('<h3>輸入兌換碼</h3><p style="font-size:13px;color:var(--ink2)">購買年費後會收到一組兌換碼（格式 XXXX-XXXX-XXXX），免登入，貼上即開通 365 天。一組碼只能兌換一次，請在收到後 90 天內兌換。</p>'
+  openModal('<h3>輸入兌換碼</h3><p class="note" style="margin-top:0">購買年費後會收到一組兌換碼（格式 XXXX-XXXX-XXXX），免登入，貼上即開通 365 天。一組碼只能兌換一次，請在收到後 90 天內兌換。</p>'
     +'<label class="f">兌換碼</label><input id="rdCode" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase" autocomplete="off">'
     +'<div style="margin-top:12px"><button class="btn block" id="rdBtn" onclick="doRedeem()">開通一年</button></div>'
     +'<div class="note">還沒有兌換碼？購買後賣家會手動傳給你。換手機或碼有問題，私訊賣家並附訂單編號。</div>');
@@ -619,22 +787,26 @@ async function verifyPlan(){
 /* ---- 員工 ---- */
 function renderEmp(){
   const list = DB.employees;
-  $("#empCount").textContent = list.filter(e=>e.active).length + " 人在職";
+  const s = S(ovMonth || curMonth());
+  $("#empCount").textContent = list.filter(e=>e.active).length + " 名在職員工";
+  $("#empNote").textContent = "以 "+s.verLabel+" 計算：月薪不得低於最低工資 " + s.minWage.toLocaleString() + " 元，低於時會在名單上提醒。";
   $("#empList").innerHTML = list.length ? list.map(e=>{
-    const w = e.base + e.allow;
-    return '<div class="emp"><div class="avatar">'+esc(e.name[0]||"員")+'</div>'
-      +'<div><div class="nm">'+esc(e.name)+' '+(e.active?'':'<span class="chip off">已離職</span>')+'</div>'
-      +'<div class="sub">到職 '+esc(e.hire)+'・本薪 '+fmt(e.base)+(e.allow?'＋津貼 '+fmt(e.allow):"")
-      +(w < S().minWage && e.active ? ' <span class="chip off">低於最低工資</span>' : "")+'</div></div>'
-      +'<div class="go"><button class="btn soft sm" onclick="openEmp(\''+e.id+'\')">編輯</button></div></div>';
-  }).join("") : '<p style="color:var(--ink3);text-align:center">還沒有員工，按下方新增</p>';
+    const w = wageBaseOf(e);
+    const lvl = Math.min(e.laborWage || laborLevelFor(w, s), s.maxLabor);
+    return '<div class="emp"><div class="seal-name">'+esc(e.name[0]||"員")+'</div>'
+      +'<div><div class="nm">'+esc(e.name)+(e.active?'':' <span class="off-text">已離職</span>')+'</div>'
+      +'<div class="sub">到職 '+esc(e.hire)+'・本薪 '+fmt(e.base)+(e.allow?'＋津貼 '+fmt(e.allow):"")+'・勞保投保 '+lvl.toLocaleString()
+      +(w < s.minWage && e.active ? '・<span class="warn-text">低於最低工資</span>' : "")+'</div></div>'
+      +'<div class="go"><button class="btn ghost sm" onclick="openEmp(\''+e.id+'\')">編輯</button></div></div>';
+  }).join("") : '<p class="note">還沒有員工，按下方新增第一位。</p>';
+  renderOverview();
 }
 function openEmp(id){ if(!id && !lockGuard()) return;
-  const e = id ? getEmp(id) : {name:"",hire:"",base:29500,allow:0,fullBonus:0,hiDep:0,penSelf:0,active:true};
+  const e = id ? getEmp(id) : {name:"",hire:"",base:S(ovMonth||curMonth()).minWage,allow:0,fullBonus:0,hiDep:0,penSelf:0,active:true,taxMode:"5pct"};
   openModal('<h3>'+(id?"編輯員工":"新增員工")+'</h3>'
     +'<label class="f">姓名</label><input id="eName" value="'+esc(e.name)+'">'
     +'<div class="row2"><div><label class="f">到職日</label><input id="eHire" type="date" value="'+esc(e.hire||"")+'"></div>'
-    +'<div><label class="f">健保眷屬人數</label><input id="eHiDep" type="number" min="0" value="'+(e.hiDep||0)+'"></div></div>'
+    +'<div><label class="f">健保眷屬人數（上限 3 口）</label><input id="eHiDep" type="number" min="0" max="3" value="'+Math.min(3,e.hiDep||0)+'"></div></div>'
     +'<div class="row2"><div><label class="f">本薪（月）</label><input id="eBase" type="number" min="0" value="'+(e.base||0)+'"></div>'
     +'<div><label class="f">經常性津貼（月）</label><input id="eAllow" type="number" min="0" value="'+(e.allow||0)+'"></div></div>'
     +'<div class="row2"><div><label class="f">全勤獎金（月）</label><input id="eFull" type="number" min="0" value="'+(e.fullBonus||0)+'"></div>'
@@ -643,6 +815,9 @@ function openEmp(id){ if(!id && !lockGuard()) return;
     +'<div class="row2"><div><input id="eLW" type="number" placeholder="勞保" value="'+(e.laborWage||"")+'"></div>'
     +'<div><input id="eHW" type="number" placeholder="健保" value="'+(e.hiWage||"")+'"></div></div>'
     +'<div style="margin-top:10px"><input id="ePW" type="number" placeholder="勞退提繳工資" value="'+(e.pensionWage||"")+'"></div>'
+    +'<div class="row2"><div><label class="f">代扣所得稅</label><select id="eTaxMode"><option value="5pct"'+((e.taxMode||"5pct")==="5pct"?" selected":"")+'>5% 方式代扣</option><option value="none"'+(e.taxMode==="none"?" selected":"")+'>不代扣</option></select></div>'
+    +'<div><label class="f">就業保險</label><select id="eNoEmp"><option value=""'+(!e.noEmployment?" selected":"")+'>參加就保</option><option value="1"'+(e.noEmployment?" selected":"")+'>不參加就保</option></select></div></div>'
+    +'<label class="f"><input type="checkbox" id="eFullExclude" style="width:auto" '+(e.fullBonusExclude?"checked":"")+'> 全勤獎金不固定，不計入投保／時薪基數</label>'
     +'<label class="f"><input type="checkbox" id="eActive" style="width:auto" '+(e.active!==false?"checked":"")+'> 在職</label>'
     +'<div style="margin-top:12px;display:flex;gap:8px"><button class="btn block" onclick="saveEmp(\''+(id||"")+'\')">儲存</button>'
     +(id?'<button class="btn danger" onclick="delEmp(\''+id+'\')">刪除</button>':"")+'</div>');
@@ -652,12 +827,14 @@ function saveEmp(id){
   const name = v("#eName"); if(!name){ toast("請填姓名"); return; }
   const hire = v("#eHire"); if(!hire){ toast("請填到職日"); return; }
   const d = { name, hire, base:+v("#eBase")||0, allow:+v("#eAllow")||0, fullBonus:+v("#eFull")||0,
-    hiDep:+v("#eHiDep")||0, penSelf:Math.min(6,Math.max(0,+v("#ePenSelf")||0)),
+    hiDep:Math.min(3,Math.max(0,+v("#eHiDep")||0)), penSelf:Math.min(6,Math.max(0,+v("#ePenSelf")||0)),
     laborWage:+v("#eLW")||0, hiWage:+v("#eHW")||0, pensionWage:+v("#ePW")||0,
+    taxMode:$("#eTaxMode").value, noEmployment:$("#eNoEmp").value==="1",
+    fullBonusExclude:$("#eFullExclude").checked,
     active:$("#eActive").checked };
   if(id){ Object.assign(getEmp(id), d); } else { d.id = uid(); DB.employees.push(d); }
   saveDB(); renderEmp(); refreshEmpSelects(); closeModal(); toast("已儲存");
-  if(d.base + d.allow < S().minWage && d.active) toast("提醒：月薪低於最低工資 "+S().minWage.toLocaleString());
+  const _s=S(ovMonth||curMonth()); if(wageBaseOf(d) < _s.minWage && d.active) toast("提醒：月薪低於最低工資 "+_s.minWage.toLocaleString());
 }
 function delEmp(id){
   if(!confirm("確定刪除？該員工的出勤記錄會一併清除。")) return;
@@ -679,19 +856,32 @@ function addLeave(){
   const id=$("#attEmp").value; if(!id){toast("先選員工");return;}
   const h=+$("#lvHours").value; if(!(h>0)){toast("請填時數");return;}
   const a=attOf($("#attMonth").value,id); a.leaves.push({type:$("#lvType").value,hours:h});
-  saveDB(); $("#lvHours").value=""; renderAttList(); toast("已加入");
+  saveDB(); $("#lvHours").value=""; renderAttList(); renderOverview(); toast("已加入");
 }
 function addOT(){
   const id=$("#attEmp").value; if(!id){toast("先選員工");return;}
   const h=+$("#otHours").value; if(!(h>0)){toast("請填時數");return;}
-  const a=attOf($("#attMonth").value,id); a.ot[$("#otType").value]+=h;
-  saveDB(); $("#otHours").value=""; renderAttList(); toast("已加入");
+  const a=attOf($("#attMonth").value,id); const type=$("#otType").value; a.ot[type]+=h;
+  if(type==="holiday"||type==="national"){
+    const d=+$("#otDays").value;
+    if(!(d>0)){ toast("例假／國定加班請填出勤天數"); a.ot[type]-=h; return; }
+    a.otDays[type]+=d;
+  }
+  saveDB(); $("#otHours").value=""; $("#otDays").value=""; renderAttList(); renderOverview(); toast("已加入");
 }
 function addLate(){
   const id=$("#attEmp").value; if(!id){toast("先選員工");return;}
   const m=+$("#lateMin").value; if(!(m>0)){toast("請填分鐘");return;}
   const a=attOf($("#attMonth").value,id); a.lateMin+=m;
-  saveDB(); $("#lateMin").value=""; renderAttList(); toast("已加入");
+  saveDB(); $("#lateMin").value=""; renderAttList(); renderOverview(); toast("已加入");
+}
+function saveBonus(){
+  const id=$("#attEmp").value; if(!id){toast("先選員工");return;}
+  if($("#bonusAmt").value===""){toast("請填獎金金額（沒有填 0）");return;}
+  const amt=+$("#bonusAmt").value;
+  if(!(amt>=0)){toast("獎金金額不可為負");return;}
+  const a=attOf($("#attMonth").value,id); a.bonus=amt;
+  saveDB(); renderAttList(); renderOverview(); toast("獎金已儲存");
 }
 function renderAttList(){
   const id=$("#attEmp").value, m=$("#attMonth").value;
@@ -699,16 +889,19 @@ function renderAttList(){
   const a=attOf(m,id), e=getEmp(id);
   const OTN={weekday:"平日延長",restday:"休息日",holiday:"例假日",national:"國定假日"};
   let h = a.leaves.map((l,i)=>'<div class="rec"><span>'+LVN[l.type]+'　'+l.hours+' 小時'
-    +(l.type==="annual"&&e?'（特休剩餘約 '+Math.max(0, annualLeaveDays(e.hire,m+"-28")*8 - yearAnnualUsed(id,m.slice(0,4)) )+' 小時）':"")
+    +(l.type==="annual"&&e?'（特休剩餘約 '+Math.max(0, annualLeaveDays(e.hire,m+"-28",S(m))*8 - yearAnnualUsed(id,m.slice(0,4)) )+' 小時）':"")
     +'</span><button class="btn danger sm" onclick="delLeave('+i+')">刪除</button></div>').join("");
   h += '<div class="rec"><span>加班：'+Object.keys(OTN).map(k=>OTN[k]+a.ot[k]+"h").join("・")+'</span>'+(a.ot.weekday+a.ot.restday+a.ot.holiday+a.ot.national>0?'<button class="btn danger sm" onclick="resetOT()">清除</button>':"")+'</div>';
   h += '<div class="rec"><span>遲到累計 '+a.lateMin+' 分鐘</span>'+(a.lateMin>0?'<button class="btn danger sm" onclick="resetLate()">清除</button>':"")+'</div>';
+  const yb = yearBonus(id, m);
+  h += '<div class="rec"><span>本月獎金 '+(a.bonus||0).toLocaleString()+' 元（全年累計 '+yb.toLocaleString()+' 元）</span></div>';
+  const ba=$("#bonusAmt"); if(ba && document.activeElement!==ba) ba.value = a.bonus||"";
   $("#attList").innerHTML = h || '<p class="note">本月尚無記錄</p>';
 }
 function yearAnnualUsed(empId,year){let t=0;for(const k in DB.att){if(k.startsWith(year+"-")&&k.endsWith("|"+empId)){for(const l of DB.att[k].leaves)if(l.type==="annual")t+=l.hours;}}return t;}
-function delLeave(i){const a=attOf($("#attMonth").value,$("#attEmp").value);a.leaves.splice(i,1);saveDB();renderAttList();}
-function resetOT(){const a=attOf($("#attMonth").value,$("#attEmp").value);a.ot={weekday:0,restday:0,holiday:0,national:0};saveDB();renderAttList();}
-function resetLate(){const a=attOf($("#attMonth").value,$("#attEmp").value);a.lateMin=0;saveDB();renderAttList();}
+function delLeave(i){const a=attOf($("#attMonth").value,$("#attEmp").value);a.leaves.splice(i,1);saveDB();renderAttList();renderOverview();}
+function resetOT(){const a=attOf($("#attMonth").value,$("#attEmp").value);a.ot={weekday:0,restday:0,holiday:0,national:0};a.otDays={holiday:0,national:0};saveDB();renderAttList();renderOverview();}
+function resetLate(){const a=attOf($("#attMonth").value,$("#attEmp").value);a.lateMin=0;saveDB();renderAttList();renderOverview();}
 $("#attMonth").addEventListener("change",renderAttList);
 $("#attEmp").addEventListener("change",renderAttList);
 
@@ -717,66 +910,130 @@ function calcSalary(){ if(!lockGuard()) return;
   const m=$("#salMonth").value; if(!m){toast("先選月份");return;}
   const act=DB.employees.filter(e=>e.active);
   if(!act.length){toast("還沒有在職員工");return;}
+  const s=S(m);
   const rows=act.map(e=>calcOne(e,m));
-  const T={gross:0,deduct:0,laborEmp:0,hiEmp:0,penSelf:0,otPay:0,net:0,com:0};
+  const empSupp=employerSuppPremium(s, rows);
+  const T={gross:0,bonus:0,deduct:0,laborEmp:0,hiEmp:0,suppEmp:0,tax:0,penSelf:0,otPay:0,net:0,com:0};
   const body=rows.map(r=>{
-    T.gross+=r.gross;T.deduct+=r.deduct;T.laborEmp+=r.laborEmp;T.hiEmp+=r.hiEmp;T.penSelf+=r.penSelf;T.otPay+=r.otPay;T.net+=r.net;T.com+=r.comTotal;
-    return '<tr><td class="l">'+esc(r.emp.name)+(r.lowWage?' <span class="chip off">低薪</span>':"")+'</td><td>'+fmt(r.gross)+'</td><td>'+fmt(r.laborEmp)+'</td><td>'+fmt(r.hiEmp)+'</td><td>'+fmt(r.penSelf)+'</td><td>'+fmt(r.deduct)+'</td><td>'+fmt(r.otPay)+'</td><td><b>'+fmt(r.net)+'</b></td><td>'+fmt(r.comTotal)+'</td></tr>';
+    T.gross+=r.gross;T.bonus+=r.bonus;T.deduct+=r.deduct;T.laborEmp+=r.laborEmp;T.hiEmp+=r.hiEmp;
+    T.suppEmp+=r.suppEmp;T.tax+=r.tax;T.penSelf+=r.penSelf;T.otPay+=r.otPay;T.net+=r.net;T.com+=r.comTotal;
+    return '<tr><td class="l">'+esc(r.emp.name)+(r.lowWage?' <span class="warn-text">低於最低工資</span>':"")+'</td><td>'+fmt(r.gross)+'</td><td>'+fmt(r.bonus)+'</td><td>'+fmt(r.laborEmp)+'</td><td>'+fmt(r.hiEmp)+'</td><td>'+fmt(r.suppEmp)+'</td><td>'+fmt(r.tax)+'</td><td>'+fmt(r.penSelf)+'</td><td>'+fmt(r.deduct)+'</td><td>'+fmt(r.otPay)+'</td><td><b>'+fmt(r.net)+'</b></td><td>'+fmt(r.comTotal)+'</td></tr>';
   }).join("");
-  $("#salTable tbody").innerHTML=body+'<tr class="total"><td class="l">合計</td><td>'+fmt(T.gross)+'</td><td>'+fmt(T.laborEmp)+'</td><td>'+fmt(T.hiEmp)+'</td><td>'+fmt(T.penSelf)+'</td><td>'+fmt(T.deduct)+'</td><td>'+fmt(T.otPay)+'</td><td>'+fmt(T.net)+'</td><td>'+fmt(T.com)+'</td></tr>';
-  renderSnap(m,rows,T);
+  $("#salTable tbody").innerHTML=body+'<tr class="total"><td class="l">合計</td><td>'+fmt(T.gross)+'</td><td>'+fmt(T.bonus)+'</td><td>'+fmt(T.laborEmp)+'</td><td>'+fmt(T.hiEmp)+'</td><td>'+fmt(T.suppEmp)+'</td><td>'+fmt(T.tax)+'</td><td>'+fmt(T.penSelf)+'</td><td>'+fmt(T.deduct)+'</td><td>'+fmt(T.otPay)+'</td><td>'+fmt(T.net)+'</td><td>'+fmt(T.com+empSupp)+'</td></tr>';
+  $("#salNote").textContent = monthLabel(m)+"・"+s.verLabel+(s.pendingNote?"（"+s.pendingNote+"）":"")
+    +"。雇主負擔合計含雇主補充保費差額 "+empSupp.toLocaleString()+" 元。手機可左右滑看全部欄位，尾差 1 元為四捨五入所致。";
+  ovMonth = m; renderOverview(); renderLaw();
   toast("試算完成");
 }
 
-/* ---- 總覽快照 ---- */
-function renderSnap(m,rows,T){
-  $("#snapMonth").textContent=m;
-  $("#snapGrid").innerHTML=
-    '<div class="stat"><div class="k">在職人數</div><div class="v">'+rows.length+' <small>人</small></div></div>'
-    +'<div class="stat"><div class="k">本月總實發</div><div class="v num">'+fmt(T.net)+'</div></div>'
-    +'<div class="stat"><div class="k">雇主總負擔</div><div class="v num">'+fmt(T.com)+'</div></div>'
-    +'<div class="stat hot"><div class="k">本月總成本</div><div class="v num">'+fmt(T.net+T.com)+'</div></div>';
-  $("#snapNote").textContent="雇主總負擔含勞保雇主、墊償基金、健保雇主、勞退 6%、職災。最後試算："+m;
+/* ---- 總覽：本月帳目（判斷句先行，數字全由 calcOne 加總） ---- */
+let ovMonth = null;
+function monthLabel(m){ const [y,mm]=m.split("-"); return y+" 年 "+(+mm)+" 月"; }
+function setOvMonth(v){ if(v){ ovMonth=v; renderOverview(); } }
+function hasAttendance(m){
+  return DB.employees.filter(e=>e.active).some(e=>{
+    const a = DB.att[m+"|"+e.id]; if(!a) return false;
+    return a.leaves.length>0 || a.lateMin>0 || (a.bonus||0)>0 || Object.values(a.ot).some(x=>x>0);
+  });
+}
+function openSlipFor(id){
+  $("#slipEmp").value = id; $("#slipMonth").value = ovMonth || curMonth();
+  go("slip"); renderSlip();
+}
+function renderOverview(){
+  const box = $("#ovBody"); if(!box) return;
+  if(!ovMonth) ovMonth = curMonth();
+  const m = ovMonth, s = S(m);
+  const act = DB.employees.filter(e=>e.active);
+  const meta = '<div class="ov-meta"><span>'+monthLabel(m)+'・'+act.length+' 名在職員工</span>'
+    +'<input type="month" id="ovMonth" value="'+m+'" onchange="setOvMonth(this.value)" aria-label="切換月份"></div>';
+  const law = '<div class="ov-law">'+esc(s.verLabel)+(isCustomized()?'・自訂參數':'')+'・最低工資 '+s.minWage.toLocaleString()+'・時薪 '+s.minHourly+'・勞就保 '+((s.laborOrdinaryRate+s.employmentRate)*100).toFixed(1)+'%・勞退雇主提繳 '+(s.pensionRate*100)+'%'+(s.pendingNote?'<br>'+esc(s.pendingNote):'')+'</div>';
+  if(!act.length){
+    box.innerHTML = meta
+      +'<div class="empty"><h1 class="page-h" style="margin-top:0">還沒有員工</h1><p>新增第一位員工後，這裡會直接顯示本月要發多少、雇主總成本多少，不用自己加總。</p>'
+      +'<button class="btn" onclick="openEmp()">＋ 新增第一位員工</button></div>'+law;
+    return;
+  }
+  if(!isUnlocked()){
+    box.innerHTML = meta
+      +'<div class="ov-label">方案狀態</div>'
+      +'<h1 class="ov-big ov-big-sm">試用已結束，資料都還在</h1>'
+      +'<p class="ov-judge">員工與出勤紀錄都還在，查看和匯出備份不受影響。輸入兌換碼開通年費後，就能繼續新增員工、試算和產生薪資條。</p>'
+      +'<div class="ov-cta"><button class="btn" onclick="openRedeem()">輸入兌換碼開通</button></div>'
+      +'<div class="ov-rows">'+act.map(e=>'<div class="ov-row" style="cursor:default"><span class="nm">'+esc(e.name)+'</span></div>').join("")+'</div>'
+      +law;
+    return;
+  }
+  const rows = act.map(e=>calcOne(e,m));
+  const net = rows.reduce((a,r)=>a+r.net,0), com = rows.reduce((a,r)=>a+r.comTotal,0) + employerSuppPremium(s, rows);
+  const pct = net>0 ? (com/net*100).toFixed(1) : "0.0";
+  const attDone = hasAttendance(m);
+  box.innerHTML = meta
+    +'<div class="ov-label">本月要發</div>'
+    +'<h1 class="ov-big">NT$'+net.toLocaleString("en-US")+'</h1>'
+    +'<p class="ov-judge">加上雇主負擔 '+com.toLocaleString("en-US")+' 元，本月總成本 '+(net+com).toLocaleString("en-US")+' 元，約佔實發的 '+pct+'%。</p>'
+    +'<p class="ov-assume">以本薪加經常性津貼與全勤對照 '+esc(s.verLabel.replace(/（.*）/,""))+'投保分級表計算'+(attDone?"，含本月已填的出勤":"，尚未填本月出勤")+'；尾差 1 元為四捨五入。</p>'
+    +'<div class="ov-cta">'+(attDone
+        ? '<button class="btn" onclick="go(\'slip\')">產生薪資條</button>'
+        : '<button class="btn" onclick="go(\'att\')">填本月出勤</button>')+'</div>'
+    +'<div class="ov-rows">'
+    + rows.map(r=>'<button class="ov-row" onclick="openSlipFor(\''+r.emp.id+'\')"><span class="nm">'+esc(r.emp.name)
+        +(r.lowWage?' <span class="warn-text">低於最低工資</span>':"")
+        +'</span><span class="amt">'+r.net.toLocaleString("en-US")+'</span></button>').join("")
+    +'<div class="ov-total"><span class="nm">合計</span><span class="amt">'+net.toLocaleString("en-US")+'</span></div>'
+    +'</div>'+law;
 }
 
 /* ---- 薪資條 ---- */
 function renderSlip(){ if(!lockGuard()) return;
   const id=$("#slipEmp").value,m=$("#slipMonth").value;
   if(!id||!m){toast("選擇員工與月份");return;}
-  const r=calcOne(getEmp(id),m), a=attOf(m,id);
+  const r=calcOne(getEmp(id),m), a=attOf(m,id), s=r.s;
   const OTN={weekday:"平日延長",restday:"休息日",holiday:"例假日",national:"國定假日"};
   const otLine=Object.keys(OTN).filter(k=>a.ot[k]>0).map(k=>OTN[k]+" "+a.ot[k]+"h").join("、")||"無";
   const lvLine=a.leaves.map(l=>LVN[l.type]+l.hours+"h").join("、")||"無";
+  const dep=Math.min(3, r.emp.hiDep||0);
   $("#slipBody").innerHTML='<h2>薪資條</h2><div class="co">'+m+'・薪算通試算（僅供參考）</div>'
-    +'<table><tr><th>項目</th><th>金額</th><th>項目</th><th>金額</th></tr>'
+    +'<table><colgroup><col style="width:24%"><col style="width:26%"><col style="width:24%"><col style="width:26%"></colgroup><tr><th>項目</th><th>金額</th><th>項目</th><th>金額</th></tr>'
     +'<tr><td>員工</td><td>'+esc(r.emp.name)+'</td><td>到職日</td><td>'+esc(r.emp.hire)+'</td></tr>'
-    +'<tr><td>本薪＋津貼</td><td>'+fmt(r.emp.base+r.emp.allow)+'</td><td>全勤獎金</td><td>'+fmt(r.fullBonus)+'</td></tr>'
-    +'<tr><td>加班費（'+esc(otLine)+'）</td><td>'+fmt(r.otPay)+'</td><td>請假扣薪（'+esc(lvLine)+'）</td><td>−'+fmt(r.deduct)+'</td></tr>'
-    +'<tr><td>勞保個人（投保 '+r.laborWage.toLocaleString()+'）</td><td>−'+fmt(r.laborEmp)+'</td><td>健保個人（投保 '+r.hiWage.toLocaleString()+(r.emp.hiDep?"、眷屬"+r.emp.hiDep+"人":"")+'）</td><td>−'+fmt(r.hiEmp)+'</td></tr>'
-    +'<tr><td>勞退自提 '+(r.emp.penSelf||0)+'%</td><td>−'+fmt(r.penSelf)+'</td><td>雇主提繳勞退 6%</td><td>'+fmt(r.penCom)+'（公司負擔）</td></tr>'
-    +'<tr><th>本月實發</th><th style="font-size:18px">'+fmt(r.net)+'</th><th>特休</th><th>本年 '+r.annualLeave+' 天</th></tr></table>'
-    +'<p style="font-size:11px;color:#666;margin:10px 0 0">本薪資條由薪算通依 115 年法規公式試算，尾差 1 元為四捨五入所致，僅供參考。</p>';
+    +'<tr><td>本薪＋津貼</td><td>'+fmt(r.emp.base+r.emp.allow)+'</td><td>全勤獎金</td><td>'+fmt(r.fullBonus)+(r.fullDeduct?'（病假扣 '+fmt(r.fullDeduct)+'）':"")+'</td></tr>'
+    +'<tr><td>加班費（'+esc(otLine)+'）</td><td>'+fmt(r.otPay)+'</td><td>獎金</td><td>'+fmt(r.bonus)+'</td></tr>'
+    +'<tr><td>請假扣薪（'+esc(lvLine)+'）</td><td>−'+fmt(r.deduct)+'</td><td>遲到</td><td>'+r.lateMin+' 分鐘</td></tr>'
+    +'<tr><td>勞保個人（投保 '+r.laborWage.toLocaleString()+'）</td><td>−'+fmt(r.ordEmp)+'</td><td>就保個人（投保 '+r.employmentWage.toLocaleString()+'）</td><td>−'+fmt(r.empEmp)+'</td></tr>'
+    +'<tr><td>健保個人（投保 '+r.hiWage.toLocaleString()+(dep?"、眷屬"+dep+"人":"")+'）</td><td>−'+fmt(r.hiEmp)+'</td><td>補充保費</td><td>−'+fmt(r.suppEmp)+'</td></tr>'
+    +'<tr><td>代扣所得稅</td><td>−'+fmt(r.tax)+'</td><td>勞退自提 '+(r.emp.penSelf||0)+'%</td><td>−'+fmt(r.penSelf)+'</td></tr>'
+    +'<tr><td>雇主提繳勞退 6%</td><td>'+fmt(r.penCom)+'（公司負擔）</td><td>特休</td><td>本年 '+r.annualLeave+' 天</td></tr>'
+    +'<tr><th>本月實發</th><th style="font-size:18px">'+fmt(r.net)+'</th><th>法規版本</th><th>'+esc(s.verLabel)+'</th></tr></table>'
+    +'<p class="slip-note">本薪資條由薪算通依 '+esc(s.verLabel)+' 法規公式試算，尾差 1 元為四捨五入所致，僅供參考，實際以主管機關核定為準。'+(s.pendingNote?esc(s.pendingNote)+'。':"")+'</p>';
 }
 
 /* ---- 設定 ---- */
 function renderLaw(){
-  const s = S();
-  $("#lawStatus").innerHTML='<div class="kv"><span>目前法規版本</span><b>'+esc(s.verLabel)+(isCustomized()?"・自訂版":"")+'</b></div>'
-    +'<div class="note">最低工資 '+s.minWage.toLocaleString()+'・勞保 '+(s.laborRate*100)+'%・健保 '+(s.hiRate*100)+'%・勞退 '+(s.pensionRate*100)+'%</div>';
+  const m = ovMonth || curMonth(), s = S(m);
+  $("#lawStatus").innerHTML='<div class="kv"><span>目前月份法規版本</span><b>'+esc(s.verLabel)+(isCustomized()?"・自訂參數":"")+'</b></div>'
+    +'<div class="note">'+monthLabel(m)+'・最低工資 '+s.minWage.toLocaleString()+'／時薪 '+s.minHourly
+    +'・勞保普通事故 '+(s.laborOrdinaryRate*100)+'%＋就保 '+(s.employmentRate*100)+'%・健保 '+(s.hiRate*100)
+    +'%・補充保費 '+(s.suppRate*100)+'%・勞退 '+(s.pensionRate*100)+'%'
+    +(s.pendingNote?'<br>'+esc(s.pendingNote):'')
+    +'<br>參數依薪資月份自動切換：2026 年月份用 115 年版，2027 年起用 116 年版。</div>';
+  const sl = $("#sideLaw"); if(sl) sl.textContent = s.verLabel + (isCustomized() ? "・自訂參數" : "");
 }
 let annualStaging = null;
 function renderSettings(){
-  const s = S();
-  $("#setVer").textContent = isCustomized() ? s.verLabel+"・自訂版（已修改）" : s.verLabel;
+  const m = ovMonth || curMonth(), s = S(m);
+  $("#setVer").textContent = monthLabel(m)+"・"+s.verLabel+(isCustomized()?"・自訂參數（已修改）":"");
   $("#sMinWage").value = s.minWage;
-  $("#sLaborRate").value = +(s.laborRate*100).toFixed(3);
+  $("#sMinHourly").value = s.minHourly;
+  $("#sLaborOrdRate").value = +(s.laborOrdinaryRate*100).toFixed(3);
+  $("#sEmpRate").value = +(s.employmentRate*100).toFixed(3);
+  $("#sSuppRate").value = +(s.suppRate*100).toFixed(3);
+  $("#sTaxThreshold").value = s.taxThreshold;
   $("#sHiRate").value = +(s.hiRate*100).toFixed(3);
   $("#sPensionRate").value = +(s.pensionRate*100).toFixed(2);
   $("#sPadRate").value = +(s.padFundRate*100).toFixed(4);
   $("#sInjRate").value = +(s.injRate*100).toFixed(3);
-  $("#sOtW1").value = s.otWeekday[0]; $("#sOtW2").value = s.otWeekday[1];
-  $("#sOtR1").value = s.otRestday[0]; $("#sOtR2").value = s.otRestday[1]; $("#sOtR3").value = s.otRestday[2];
-  $("#sOtH").value = s.otHoliday;
+  $("#sOtW1").value = +s.otWeekday[0].toFixed(4); $("#sOtW2").value = +s.otWeekday[1].toFixed(4);
+  $("#sOtR1").value = +s.otRestday[0].toFixed(4); $("#sOtR2").value = +s.otRestday[1].toFixed(4); $("#sOtR3").value = +s.otRestday[2].toFixed(4);
   $("#sHourlyDiv").value = s.hourlyDivisor;
   $("#sSickRatio").value = s.sickPayRatio*100;
   $("#sLaborLevels").value = s.laborLevels.join(",");
@@ -787,7 +1044,7 @@ function renderSettings(){
   renderAnnualEd();
 }
 function renderAnnualEd(){
-  $("#annualEd").innerHTML = annualStaging.map((r,i)=>'<div class="row2 arow" style="margin-bottom:6px"><div><input type="number" class="am" min="1" value="'+r[0]+'" placeholder="滿幾個月"></div><div style="display:flex;gap:6px"><input type="number" class="ad" min="0" value="'+r[1]+'" placeholder="幾天"><button class="btn danger sm" onclick="delAnnualRow('+i+')">刪</button></div></div>').join("");
+  $("#annualEd").innerHTML = annualStaging.map((r,i)=>'<div class="row2 arow"><div><input type="number" class="am" min="1" value="'+r[0]+'" placeholder="滿幾個月"></div><div class="arow-r"><input type="number" class="ad" min="0" value="'+r[1]+'" placeholder="幾天"><button class="btn danger sm" onclick="delAnnualRow('+i+')">刪</button></div></div>').join("");
 }
 function syncAnnualFromDom(){
   annualStaging = [...document.querySelectorAll(".arow")].map(row=>[+row.querySelector(".am").value, +row.querySelector(".ad").value]);
@@ -797,28 +1054,35 @@ function delAnnualRow(i){ syncAnnualFromDom(); annualStaging.splice(i,1); render
 function saveSettings(){
   syncAnnualFromDom();
   const num = id => +$("#"+id).value;
-  const d = S();
-  const o = {
-    ver: d.ver, verLabel: d.verLabel, minHourly: d.minHourly,
-    minWage: num("sMinWage"), laborRate: num("sLaborRate")/100, hiRate: num("sHiRate")/100,
-    pensionRate: num("sPensionRate")/100, padFundRate: num("sPadRate")/100, injRate: num("sInjRate")/100,
+  const m = ovMonth || curMonth(), base = baseParams(m);
+  const o = Object.assign({}, base, {
+    minWage: num("sMinWage"), minHourly: num("sMinHourly"),
+    laborOrdinaryRate: num("sLaborOrdRate")/100, employmentRate: num("sEmpRate")/100,
+    suppRate: num("sSuppRate")/100, taxThreshold: num("sTaxThreshold"),
+    hiRate: num("sHiRate")/100, pensionRate: num("sPensionRate")/100,
+    padFundRate: num("sPadRate")/100, injRate: num("sInjRate")/100,
     hourlyDivisor: num("sHourlyDiv"), sickPayRatio: num("sSickRatio")/100,
-    partTimeFloor: d.partTimeFloor, maxLabor: d.maxLabor, maxPension: d.maxPension,
-    laborEmpShare: 0.20, laborComShare: 0.70, hiEmpShare: 0.30, hiComShare: 0.60, hiDepFactor: 1.56,
     otWeekday: [num("sOtW1"), num("sOtW2")], otRestday: [num("sOtR1"), num("sOtR2"), num("sOtR3")],
-    otHoliday: num("sOtH"), otNational: num("sOtH"),
-    annualTable: annualStaging,
+    annualTable: annualStaging.slice().sort((a,b)=>a[0]-b[0]),
     laborLevels: parseLevels($("#sLaborLevels").value), partLevels: parseLevels($("#sPartLevels").value),
     hiLevels: parseLevels($("#sHiLevels").value), pensionLevels: parseLevels($("#sPensionLevels").value)
-  };
+  });
   const v = validateSettings(o);
   if(!v.ok){ toast("參數有誤："+v.errs[0]); return; }
-  o.annualTable = o.annualTable.slice().sort((a,b)=>a[0]-b[0]);
-  DB.settings = o; saveDB(); renderSettings(); renderLaw(); toast("參數已儲存，試算即時生效");
+  // 只存與官方版不同的欄位當覆寫，官方版依月份自動切換不受影響
+  const overrides = {};
+  for(const k in o){
+    if(k==="ver"||k==="verLabel"||k==="pendingNote") continue;
+    if(JSON.stringify(o[k]) !== JSON.stringify(base[k])) overrides[k] = o[k];
+  }
+  DB.settings = Object.keys(overrides).length ? overrides : null;
+  saveDB(); renderSettings(); renderLaw(); renderOverview(); renderEmp();
+  toast(DB.settings ? "自訂參數已儲存，試算即時生效" : "已是官方版參數，依月份自動切換");
 }
 function resetSettings(){
-  if(!isCustomized() || confirm("確定回到官方最新版？你的自訂會被清除。")){
-    DB.settings = null; saveDB(); renderSettings(); renderLaw(); toast("已套用"+S().verLabel);
+  if(!isCustomized() || confirm("確定回到官方版？你的自訂參數會被清除，之後依薪資月份自動切換 115／116 年版。")){
+    DB.settings = null; saveDB(); renderSettings(); renderLaw(); renderOverview(); renderEmp();
+    toast("已套用官方版，依月份自動切換");
   }
 }
 function exportData(){
@@ -843,11 +1107,10 @@ $("#mback").addEventListener("click",e=>{ if(e.target.id==="mback") closeModal()
 
 /* ---- init ---- */
 function curMonth(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
-function renderAll(){ renderPlan(); renderEmp(); refreshEmpSelects(); renderLaw(); renderSettings();
-  $("#snapMonth").textContent=curMonth();
-  $("#snapGrid").innerHTML='<div class="stat"><div class="k">在職人數</div><div class="v">'+DB.employees.filter(e=>e.active).length+' <small>人</small></div></div><div class="stat"><div class="k">提示</div><div class="v" style="font-size:15px">到「薪資表」按一鍵試算</div></div>';
-}
+function renderAll(){ renderPlan(); renderEmp(); refreshEmpSelects(); renderLaw(); renderSettings(); renderOverview(); }
 ["attMonth","salMonth","slipMonth"].forEach(id=>{ $("#"+id).value=curMonth(); });
+$("#salMonth").addEventListener("change",e=>{ ovMonth=e.target.value; renderLaw(); renderSettings(); renderEmp(); });
+$("#attMonth").addEventListener("change",e=>{ ovMonth=e.target.value; renderLaw(); renderSettings(); renderEmp(); });
 renderAll();
 verifyPlan();
 </script>
