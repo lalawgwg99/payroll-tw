@@ -456,8 +456,8 @@ const PARAMS = {
     maxLabor: 45800, maxEmployment: 45800, maxPension: 150000
   },
   "116": {
-    ver: "116", verLabel: "116年（2027）官方版",
-    pendingNote: "健保分級表與就保上限為預告草案值，待正式公告後更新",
+    ver: "116", verLabel: "116年（2027）版",
+    pendingNote: "116 年健保投保金額分級表、就保投保薪資分級表為預告草案，健保費率待行政院核定，正式公告後更新；最低工資、勞保費率與分級表、扣繳稅額表已正式公告",
     minWage: 30900, minHourly: 205,
     laborOrdinaryRate: 0.12, employmentRate: 0.01,
     laborEmpShare: 0.20, laborComShare: 0.70, padFundRate: 0.00025,
@@ -811,6 +811,7 @@ function openEmp(id){ if(!id && !lockGuard()) return;
     +'<div><label class="f">眷屬人數（上限 3 口）</label><input id="eHiDep" type="number" min="0" max="3" value="'+Math.min(3,e.hiDep||0)+'"></div></div>'
     +'<div class="row2"><div><label class="f">本薪（月）</label><input id="eBase" type="number" min="0" value="'+(e.base||0)+'"></div>'
     +'<div><label class="f">經常性津貼（月）</label><input id="eAllow" type="number" min="0" value="'+(e.allow||0)+'"></div></div>'
+    +(id?"":'<p class="note" style="margin:6px 0 0">本薪已自動帶入 '+S(ovMonth||curMonth()).ver+' 年最低工資 '+S(ovMonth||curMonth()).minWage.toLocaleString()+' 元（勞動部公告），可自行修改。</p>')
     +'<div class="row2"><div><label class="f">全勤獎金（月）</label><input id="eFull" type="number" min="0" value="'+(e.fullBonus||0)+'"></div>'
     +'<div><label class="f">勞退自提 %（0–6）</label><input id="ePenSelf" type="number" min="0" max="6" step="0.5" value="'+(e.penSelf||0)+'"></div></div>'
     +'<label class="f">投保薪資手動覆寫（留空＝自動對照）</label>'
@@ -1017,7 +1018,8 @@ function renderLaw(){
     +'・勞保普通事故 '+(s.laborOrdinaryRate*100)+'%＋就保 '+(s.employmentRate*100)+'%・健保 '+(s.hiRate*100)
     +'%・補充保費 '+(s.suppRate*100)+'%・勞退 '+(s.pensionRate*100)+'%'
     +(s.pendingNote?'<br>'+esc(s.pendingNote):'')
-    +'<br>參數依薪資月份自動切換：2026 年月份用 115 年版，2027 年起用 116 年版。</div>';
+    +'<br>參數依薪資月份自動切換：2026 年月份用 115 年版，2027 年起用 116 年版。'
+    +'<br>出處：勞動部最低工資公告、勞動部勞工保險投保薪資分級表、健保署投保金額分級表、財政部薪資所得扣繳稅額表，依薪資月份年度適用。</div>';
   const sl = $("#sideLaw"); if(sl) sl.textContent = s.verLabel + (isCustomized() ? "・自訂參數" : "");
 }
 let annualStaging = null;
