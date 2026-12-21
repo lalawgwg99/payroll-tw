@@ -108,7 +108,11 @@ eq("離職破月本薪15000", r.basePay, 15000);
 eq("2026年中到職月份數", employedMonthsInYear(emp({hire:"2026-07-01"}),"2026").length, 6);
 eq("全年在職12個月", employedMonthsInYear(emp({hire:"2020-01-01"}),"2026").length, 12);
 // 參數浮點容差
-eq("浮點參數不誤判自訂", migrateSettings({hiRate:5.17/100,suppRate:2.11/100,minWage:29500}), null);
+ok("approxEq 1.3333視同4/3", approxEq(1.3333, 4/3));
+ok("approxEq 1.6667視同5/3", approxEq(1.6667, 5/3));
+ok("approxEq 2.6667視同8/3", approxEq(2.6667, 8/3));
+eq("116覆寫不被migrate刪", (migrateSettings({minWage:29500})||{}).minWage, 29500);
+eq("hourlyDivisor0剔除", sanitizeSettings({hourlyDivisor:0}), null);
 ok("真自訂保留", !!(migrateSettings({minWage:31000})||{}).minWage);
 eq("壞設定費率>100%剔除", sanitizeSettings({hiRate:5.17}), null);
 // XSS id 清洗
@@ -180,6 +184,91 @@ ok("已領老年給付勞退照提", r.penCom > 0);
 eq("2/28到職破月3天", employedInMonth(emp({hire:"2026-02-28"}),"2026-02").insDays, 3);
 eq("1/31到職破月1天", employedInMonth(emp({hire:"2026-01-31"}),"2026-01").insDays, 1);
 eq("1/31離職破月30天", employedInMonth(emp({hire:"2020-01-01",leaveDate:"2026-01-31"}),"2026-01").insDays, 30);
+
+// ===== AGT 複檢 8 項門檻 =====
+// 身障補助同步折減，薪資條加減平
+let eDis2 = emp({identity:"disabled",disabilityLevel:"moderate",hiDep:1}); setup(eDis2, {});
+r = calcOne(eDis2,M);
+eq("身障中度 laborEmp=ord+emp", r.laborEmp, r.ordEmp + r.empEmp);
+eq("身障中度 hiEmp=hiOnex2", r.hiEmp, r.hiOne*2);
+ok("身障中度自付減半", r.ordEmp > 0 && r.ordEmp < 600);
+// 部分工時災保下限最低工資
+eq("災保下限29500", injuryLevelFor(10000, S(M)), 29500);
+let ePart = emp({payType:"hourly",hourlyWage:196,base:0});
+setup(ePart, {[M+"|e1"]: sanitizeAtt({workHours:40})});
+eq("部分工時災保級距29500", calcOne(ePart,M).injuryWage, 29500);
+// 負責人健保下限
+let eOwn3 = emp({identity:"owner",base:30000}); setup(eOwn3, {});
+r = calcOne(eOwn3,M);
+eq("負責人未滿5人健保下限42000", r.hiWage, 42000);
+eq("負責人墊償0", r.pad, 0);
+eq("負責人不計雇主補充保費受僱總額", employerSuppPremium(S(M),[r]), 0);
+let eOwn4 = emp({id:"own",identity:"owner",base:30000});
+let staff5 = [1,2,3,4,5].map(i=>emp({id:"s"+i,name:"員"+i,base:60000}));
+DB = { employees:[eOwn4,...staff5], att:{}, settings:null, plan:null, seq:9, firstUse:Date.now(), company:{} }; DB_VER++;
+r = calcOne(eOwn4,M);
+ok("負責人5人以上健保不低於員工最高級", r.hiWage >= 60800);
+// 國定8h+平日46h全額免稅
+setup(e, {[M+"|e1"]: sanitizeAtt({otEntries:[{type:"national",hours:8}]
+  .concat([...Array(23)].map(()=>({type:"weekday",hours:2})))})});
+r = calcOne(e,M);
+eq("國定8+平日46加班全額免稅", r.otExempt, r.otPay);
+// 病假最低工資底線 26500+3000
+let eFloor = emp({base:26500,fullBonus:3000});
+setup(eFloor, {[M+"|e1"]: sanitizeAtt({leaves:[{type:"sick",hours:8}]})});
+r = calcOne(eFloor,M);
+ok("病假底線工資不低於29009", 29500 - r.fullDeduct - r.deduct >= 29009);
+eq("病假底線實扣合計491", r.fullDeduct + r.deduct, 491);
+// 病假+事假全勤累加
+setup(eFull, {[M+"|e1"]: sanitizeAtt({leaves:[{type:"sick",hours:8},{type:"personal",hours:8}]})});
+eq("病假+事假全勤累加扣200", calcOne(eFull,M).fullDeduct, 200);
+setup(eFull, {[M+"|e1"]: sanitizeAtt({leaves:[{type:"sick",hours:240},{type:"personal",hours:240}]})});
+eq("全勤扣款上限原額3000", calcOne(eFull,M).fullDeduct, 3000);
+// 全年病假逾30日扣全薪（前11個月已請30日，本月再請1日）
+let attYear = {};
+for(let i=1;i<=10;i++) attYear["2026-"+String(i).padStart(2,"0")+"|e1"] = sanitizeAtt({leaves:[{type:"sick",hours:24}]});
+attYear[M+"|e1"] = sanitizeAtt({leaves:[{type:"sick",hours:8}]});
+setup(e, attYear);
+eq("病假逾30日扣全薪1200", calcOne(e,M).deduct, 1200);
+// 生理假併病假：前月生理假4日，本月病假29日+生理1日，超出部分全扣
+let attMen = {"2026-11|e1": sanitizeAtt({leaves:[{type:"menstrual",hours:32}]})};
+attMen[M+"|e1"] = sanitizeAtt({leaves:[{type:"sick",hours:232},{type:"menstrual",hours:8}]});
+setup(e, attMen);
+// 已併入病假1日(8h)，本月半薪額度240-8=232h，病假232h全半薪，生理8h逾額全扣
+eq("生理併病假逾額全扣", calcOne(e,M).deduct, Math.round(232*150*0.5)+1200);
+// 特休週年後半月請假計入
+let eAnn = emp({hire:"2020-03-16"});
+DB = { employees:[eAnn], att:{"2026-03|e1":sanitizeAtt({leaves:[{type:"annual",hours:8,date:"2026-03-20"}]})},
+       settings:null, plan:null, seq:9, firstUse:Date.now(), company:{} }; DB_VER++;
+eq("特休週年後半月請假計入已休1天", annualBalance(eAnn,"2026-03").used, 1);
+// 破月自訂固定加項 prorate
+let eCus = emp({base:30000,hire:"2026-12-16",customItems:[{name:"職務加給",amount:6000,kind:"add",insured:false,taxable:true},{name:"宿舍",amount:3000,kind:"deduct",insured:false,taxable:false}]});
+setup(eCus, {}); r = calcOne(eCus,M);
+eq("破月自訂加項折算3200", r.customAdd, 3200);
+eq("破月自訂扣項折算1600", r.customDeductItems, 1600);
+// insureDate 採用
+let eIns = emp({base:30000,hire:"2026-12-01",insureDate:"2026-12-16"});
+eq("加保日保險天數15", employedInMonth(eIns,M).insDays, 15);
+eq("加保日工資天數31", employedInMonth(eIns,M).days, 31);
+// employerSupp 只扣應稅扣項：非應稅宿舍扣項不減 payIncome
+let eSup = emp({base:60000,customItems:[{name:"宿舍",amount:10000,kind:"deduct",insured:false,taxable:false}]});
+setup(eSup, {}); r = calcOne(eSup,M);
+ok("payIncome不扣非應稅扣項", r.payIncome >= 60000);
+// parttime/labor taxMode none
+let eLabNone = emp({incomeType:"labor",base:100000,taxMode:"none"}); setup(eLabNone, {});
+eq("勞報不代扣", calcOne(eLabNone,M).tax, 0);
+let ePtNone = emp({incomeType:"parttime",base:100000,taxMode:"none"}); setup(ePtNone, {});
+eq("兼職不代扣", calcOne(ePtNone,M).tax, 0);
+// 時薪 wageBase 含伙食
+let eHw = emp({payType:"hourly",hourlyWage:200,base:0,mealAllowance:3000});
+setup(eHw, {[M+"|e1"]: sanitizeAtt({workHours:100})});
+eq("時薪投保基數含伙食23000", wageBaseOf(eHw,M), 23000);
+// XSS 日期清洗
+let eHist = sanitizeEmp({name:"x",hire:"2020-01-01",base:30000,
+  changeHistory:[{date:'2026-01-01"><svg onload=alert(1)>',text:"t"}],
+  salaryHistory:[{date:"bad",base:1}]});
+eq("異動日期注入被清", eHist.changeHistory[0].date, "");
+eq("調薪日期注入被清", eHist.salaryHistory[0].date, "");
 `;
 eval(code + tests);
 console.log(`\n${pass} PASS, ${fail} FAIL`);
