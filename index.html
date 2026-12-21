@@ -331,7 +331,7 @@ tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:1px so
         <div><label class="f">時數</label><input type="number" id="lvHours" min="0" step="0.5" placeholder="如 8"></div>
       </div>
       <div class="row2"><div><label class="f">請假日期（選填）</label><input type="date" id="lvDate"></div><div></div></div>
-      <p class="sec-note">喪假天數依親屬：父母／配偶 8 日、祖父母／子女／配偶父母 6 日、曾祖父母／兄弟姊妹 3 日。流產假登記「產假」：妊娠 3 個月以上 4 週、2–3 個月 1 週、未滿 2 個月 5 日。</p>
+      <p class="sec-note">喪假天數依親屬：父母／配偶 8 日、祖父母／子女／配偶父母 6 日、曾祖父母／兄弟姊妹 3 日。流產假登記「產假」：妊娠 3 個月以上 4 週、2–3 個月 1 週（116 年起 2 週）、未滿 2 個月 5 日（116 年起 10 日）。</p>
       <div style="margin-top:14px"><button class="btn soft sm" onclick="addLeave()">＋ 加入請假</button></div>
     </div>
     <div class="sec"><h3>加班</h3>
@@ -652,8 +652,9 @@ function sanitizeEmp(e){
     taxMode: ["none","5pct"].includes(e.taxMode) ? e.taxMode : "table",
     dependents: Math.round(clampNum(e.dependents,0,10)),
     mealAllowance: clampNum(e.mealAllowance,0,1e6),
-    identity: ["owner","disabled","over65"].includes(e.identity) ? e.identity : "normal",
-    noEmployment: !!e.noEmployment || e.identity==="owner" || e.identity==="over65",
+    identity: ["owner","disabled","over65","retired65"].includes(e.identity) ? e.identity : "normal",
+    disabilityLevel: ["severe","moderate","mild"].includes(e.disabilityLevel) ? e.disabilityLevel : "moderate",
+    noEmployment: !!e.noEmployment || ["owner","over65","retired65"].includes(e.identity),
     fullBonusExclude: !!e.fullBonusExclude, active: e.active!==false,
     payType: e.payType==="hourly" ? "hourly" : "monthly",
     hourlyWage: clampNum(e.hourlyWage,0,1e6),
@@ -861,9 +862,15 @@ function employedInMonth(emp, month){ // 破月：在職天數與比例（月薪
   const leave = emp.leaveDate || "";
   const to = leave && leave < end ? leave : end;
   if(from > to) return { days:0, factor:0, wholeMonth:false, partial:true, monthDays:days };
-  const d = Math.round((new Date(to) - new Date(from)) / 864e5) + 1;
   const whole = from===start && to===end;
-  return { days:d, factor: whole ? 1 : Math.min(1, d/30), wholeMonth:whole,
+  const calDays = Math.round((new Date(to) - new Date(from)) / 864e5) + 1;
+  let d;
+  if(whole) d = 30;
+  else if(from===start) d = Math.min(30, +to.slice(8,10)); // 月初至離職日
+  else if(to===end) d = Math.max(1, 30 - (+from.slice(8,10)) + 1); // 到職日至月底（31日到職以1日計、2/28到職3日）
+  else d = Math.round((new Date(to) - new Date(from)) / 864e5) + 1;
+  return { days:calDays, insDays:d, factor: whole ? 1 : Math.min(1, calDays/30),
+           insFactor: whole ? 1 : Math.min(1, d/30), wholeMonth:whole,
            partial:!whole, monthDays:days,
            hiWholeMonth: !leave || leave >= end };
 }
@@ -999,17 +1006,28 @@ function calcOne(emp, month){
   const maxEmployment = (s.employmentLevels||[]).length ? s.employmentLevels[s.employmentLevels.length-1] : s.maxEmployment;
   const maxInjury = (s.injuryLevels||[]).length ? s.injuryLevels[s.injuryLevels.length-1] : (s.maxInjury||72800);
   const maxPension = (s.pensionLevels||[]).length ? s.pensionLevels[s.pensionLevels.length-1] : s.maxPension;
-  const laborWage = isInsured ? Math.min(emp.laborWage || laborLevelFor(wageBase, s), maxLabor) : 0;
+  const laborWage = !isInsured || emp.identity==="retired65" ? 0
+    : emp.identity==="owner" && !emp.laborWage ? maxLabor
+    : Math.min(emp.laborWage || laborLevelFor(wageBase, s), maxLabor);
   const employmentWage = isInsured ? Math.min(emp.laborWage || employmentLevelFor(wageBase, s), maxEmployment) : 0;
-  const injuryWage = isInsured ? Math.min(emp.injuryWage || injuryLevelFor(wageBase, s), maxInjury) : 0;
+  const injuryWage = !isInsured ? 0
+    : emp.identity==="owner" && !emp.injuryWage ? maxInjury
+    : Math.min(emp.injuryWage || injuryLevelFor(wageBase, s), maxInjury);
   const hiWage = isInsured ? (emp.hiWage || pickLevel(s.hiLevels, wageBase)) : 0;
   const pensionWage = isInsured ? Math.min(emp.pensionWage || pickLevel(s.pensionLevels, wageBase), maxPension) : 0;
-  const noEmp = !!emp.noEmployment || emp.identity==="owner" || emp.identity==="over65";
+  const noEmp = !!emp.noEmployment || ["owner","over65","retired65"].includes(emp.identity);
   let ins = isInsured
-    ? calcIns(s, laborWage, employmentWage, hiWage, pensionWage, emp.hiDep||0, emp.penSelf||0, noEmp, injuryWage, prorate, empSpan.hiWholeMonth)
+    ? calcIns(s, laborWage, employmentWage, hiWage, pensionWage, emp.hiDep||0, emp.penSelf||0, noEmp, injuryWage, empSpan.insFactor, empSpan.hiWholeMonth)
     : { laborEmp:0, laborCom:0, ordEmp:0, ordCom:0, empEmp:0, empCom:0, pad:0, hiEmp:0, hiOne:0, hiCom:0, penCom:0, penSelf:0, inj:0, comTotal:0 };
-  if(emp.identity==="owner"){ // 負責人：勞退非強制提繳（自願），雇主提繳 6% 不計
-    ins = Object.assign({}, ins, { penCom:0, comTotal: ins.comTotal - ins.penCom });
+  if(emp.identity==="owner"){ // 負責人：勞退非強制（自願）、健保自付100%、不參加就保
+    const hiFull = R(hiWage * s.hiRate * (1 + Math.min(3, emp.hiDep||0)));
+    ins = Object.assign({}, ins, { penCom:0, hiEmp:hiFull, hiCom:0,
+      comTotal: ins.comTotal - ins.penCom - ins.hiCom });
+  }
+  if(emp.identity==="disabled"){ // 身障自付保費補助：重度全額、中度1/2、輕度1/4（雇主負擔不變）
+    const sub = emp.disabilityLevel==="severe" ? 1 : emp.disabilityLevel==="mild" ? 0.25 : 0.5;
+    ins = Object.assign({}, ins, {
+      laborEmp: R(ins.laborEmp * (1-sub)), hiEmp: R(ins.hiEmp * (1-sub)) });
   }
   const hourly = emp.payType === "hourly";
   // 請假：月薪制扣薪；時薪制工時已不含請假時數，不再倒扣，有給薪假別另加給
@@ -1019,7 +1037,7 @@ function calcOne(emp, month){
   for(const l of a.leaves){
     if(l.type==="sick") sickH += l.hours;
     if(l.type==="annual") annualH += l.hours;
-    if(l.type==="personal" || l.type==="family") personalH += l.hours;
+    if(l.type==="personal") personalH += l.hours; // 家庭照顧假不得影響全勤，不計入
     if(l.type==="menstrual") menstrualH += l.hours;
     if(hourly){
       if(l.type==="sick" || l.type==="menstrual") leavePay += R(l.hours * hr * (l.type==="sick" ? s.sickPayRatio : 0.5));
@@ -1045,10 +1063,15 @@ function calcOne(emp, month){
     }
   }
   const fullBonus = fullOrig - fullDeduct;
+  // 病假扣薪順序：先按比例扣全勤，再以實發全勤計入時薪基數算半薪，避免重複扣
+  if(sickH > 0 && fullDeduct > 0 && !hourly){
+    const hrActual = Math.max(0, (wageBase - fullDeduct)) / 240;
+    deduct -= R(sickH * hr * (1 - s.sickPayRatio)) - R(sickH * hrActual * (1 - s.sickPayRatio));
+  }
   const otPay = otPayOf(a, hr, s);
   const otExempt = otExemptPay(a, hr, s);
   const compHours = (a.otEntries||[]).filter(x=>x.comp)
-    .reduce((sum,x)=>sum+(x.type==="restday"?restdayCountedHours(x.hours):x.hours),0);
+    .reduce((sum,x)=>sum+x.hours,0); // 補休依實際工作時數1:1
   const bonusOnly = a.bonus || 0;
   const commission = a.commission || 0;
   const bonus = bonusOnly + commission; // 佣金併入獎金累計（補充保費）與應稅，口徑一致
@@ -1172,7 +1195,7 @@ function warningsOf(emp, month, r){
   const patLimit = y2027 ? 14 : 7, patYear = yearLeaveHours(emp.id, y, ["paternity"]);
   if(patYear > patLimit*8) w.push("陪產檢及陪產假全年已 "+(patYear/8)+" 日，超過 "+patLimit+" 日（性別平等工作法第 15 條"+(y2027?"，116 年起 14 日":"，116 年起改 14 日")+"）。");
   const matLimitH = (y2027 ? 14 : 8) * 40, matYear = yearLeaveHours(emp.id, y, ["maternity"]);
-  if(matYear > matLimitH) w.push("產假全年已 "+(matYear/8)+" 日，超過 "+(y2027?14:8)+" 週（性別平等工作法第 15 條"+(y2027?"，116 年起 14 週":"，116 年起改 14 週")+"）。流產假依妊娠週數：3 個月以上 4 週、2–3 個月 1 週、未滿 2 個月 5 日，請登記產假並人工確認給薪。");
+  if(matYear > matLimitH) w.push("產假全年已 "+(matYear/8)+" 日，超過 "+(y2027?14:8)+" 週（性別平等工作法第 15 條"+(y2027?"，116 年起 14 週":"，116 年起改 14 週")+"）。流產假依妊娠月數：3 個月以上 4 週、2–3 個月 1 週（116 年起 2 週）、未滿 2 個月 5 日（116 年起 10 日），請登記產假並人工確認給薪。");
   const funYear = yearLeaveHours(emp.id, y, ["funeral"]);
   if(funYear > 64) w.push("喪假全年已 "+(funYear/8)+" 日，請確認親屬關係天數：父母、養父母、繼父母、配偶喪亡 8 日；祖父母、子女、配偶之父母喪亡 6 日；曾祖父母、兄弟姊妹、配偶之祖父母喪亡 3 日（勞工請假規則第 3 條）。");
   const bal = annualBalance(emp, month);
@@ -1376,7 +1399,8 @@ function openEmp(id){ if(!id && !lockGuard()) return;
     +'<div class="row2"><div><label class="f">全勤獎金（月）</label><input id="eFull" type="number" min="0" value="'+(e.fullBonus||0)+'"></div>'
     +'<div><label class="f">勞退自提 %（0–6）</label><input id="ePenSelf" type="number" min="0" max="6" step="0.5" value="'+(e.penSelf||0)+'"></div></div>'
     +'<div class="row2"><div><label class="f">伙食津貼（月，免稅上限 3,000）</label><input id="eMeal" type="number" min="0" value="'+(e.mealAllowance||0)+'"></div>'
-    +'<div><label class="f">身分</label><select id="eIdentity"><option value="normal"'+((e.identity||"normal")==="normal"?" selected":"")+'>一般員工</option><option value="owner"'+(e.identity==="owner"?" selected":"")+'>負責人（不參加就保、勞退非強制）</option><option value="disabled"'+(e.identity==="disabled"?" selected":"")+'>身心障礙員工</option><option value="over65"'+(e.identity==="over65"?" selected":"")+'>65 歲以上（不參加就保）</option></select></div></div>'
+    +'<div><label class="f">身分</label><select id="eIdentity"><option value="normal"'+((e.identity||"normal")==="normal"?" selected":"")+'>一般員工</option><option value="owner"'+(e.identity==="owner"?" selected":"")+'>負責人（不參加就保、勞退非強制）</option><option value="disabled"'+(e.identity==="disabled"?" selected":"")+'>身心障礙員工（自付保費補助）</option><option value="over65"'+(e.identity==="over65"?" selected":"")+'>65 歲以上未領老年給付（不參加就保）</option><option value="retired65"'+(e.identity==="retired65"?" selected":"")+'>已領老年給付再就業（只保災保＋勞退）</option></select></div></div>'
+    +'<div class="row2"><div><label class="f">身心障礙等級（自付補助）</label><select id="eDisLevel"><option value="severe"'+(e.disabilityLevel==="severe"?" selected":"")+'>極重度／重度（全額補助）</option><option value="moderate"'+((e.disabilityLevel||"moderate")==="moderate"?" selected":"")+'>中度（補助 1/2）</option><option value="mild"'+(e.disabilityLevel==="mild"?" selected":"")+'>輕度（補助 1/4）</option></select></div><div></div></div>'
     +'<div class="row2"><div><label class="f">計薪方式</label><select id="ePayType"><option value="monthly"'+(e.payType!=="hourly"?" selected":"")+'>月薪制</option><option value="hourly"'+(e.payType==="hourly"?" selected":"")+'>時薪制（兼職／部分工時）</option></select></div>'
     +'<div><label class="f">時薪（元）</label><input id="eHourly" type="number" min="0" value="'+(e.hourlyWage||_s0.minHourly)+'"></div></div>'
     +(id?"":'<p class="note" style="margin:6px 0 0">時薪已自動帶入 '+_s0.ver+' 年最低時薪 '+_s0.minHourly+' 元（勞動部公告）。時薪制每月在出勤頁填總工時。</p>')
@@ -1436,7 +1460,7 @@ function saveEmp(id){
     hiDep:Math.min(3,Math.max(0,+v("#eHiDep")||0)), penSelf:Math.min(6,Math.max(0,+v("#ePenSelf")||0)),
     laborWage:money("#eLW"), hiWage:money("#eHW"), pensionWage:money("#ePW"), injuryWage:money("#eIW"),
     mealAllowance:money("#eMeal"), dependents:Math.min(11,Math.max(0,+v("#eDependents")||0)),
-    identity:$("#eIdentity").value,
+    identity:$("#eIdentity").value, disabilityLevel:$("#eDisLevel").value,
     taxMode:$("#eTaxMode").value, noEmployment:$("#eNoEmp").value==="1",
     fullBonusExclude:$("#eFullExclude").checked,
     payType:$("#ePayType").value, hourlyWage:money("#eHourly"),
