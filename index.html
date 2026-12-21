@@ -529,14 +529,34 @@ function go(p){ document.querySelectorAll(".tab").forEach(b=>b.classList.toggle(
   window.scrollTo({top:0}); }
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>go(b.dataset.p));
 
-/* ---- 方案 ---- */
+/* ---- 方案（真兌換碼：PPcode 後台驗證，手動發碼） ---- */
+const PPCODE_API = "https://ppcode.taicalc.com";
+const PRODUCT_NAME = "薪算通年費";
+const TRIAL_DAYS = 30, VERIFY_GRACE_DAYS = 7;
+// 舊試營運假碼（無 token）一律失效，避免格式正確就開通的殘留
+if(DB.plan && !DB.plan.token){ DB.plan = null; saveDB(); }
+function trialEnd(){ if(!DB.firstUse){ DB.firstUse = Date.now(); saveDB(); } return DB.firstUse + TRIAL_DAYS*864e5; }
+function isPaid(){
+  if(!DB.plan || !DB.plan.token || DB.plan.until <= Date.now()) return false;
+  // 定期驗證：超過 7 天沒成功連上驗證先鎖試算（資料查看/匯出不受影響）
+  return Date.now() - (DB.plan.lastVerify || 0) <= VERIFY_GRACE_DAYS*864e5;
+}
+function isUnlocked(){ return isPaid() || trialEnd() > Date.now(); }
+function lockGuard(){
+  if(isUnlocked()) return true;
+  toast("試用已結束，輸入兌換碼開通年費後即可使用");
+  openRedeem();
+  return false;
+}
 function planStatus(){
   const now = Date.now();
-  if(DB.plan && DB.plan.until > now) return {label:"年費會員", cls:"ok", detail:"兌換碼 "+esc(DB.plan.code)+"，有效至 "+new Date(DB.plan.until).toLocaleDateString("zh-TW")};
-  if(!DB.firstUse){ DB.firstUse = now; saveDB(); }
-  const trialEnd = DB.firstUse + 30*864e5;
-  if(trialEnd > now) return {label:"試用中", cls:"warn", detail:"免費試用至 "+new Date(trialEnd).toLocaleDateString("zh-TW")+"，到期後輸入兌換碼開通年費（NT$1,200／年）"};
-  return {label:"試用結束", cls:"warn", detail:"試用已結束，輸入兌換碼開通年費會員（NT$1,200／年／公司）"};
+  if(DB.plan && DB.plan.token && DB.plan.until > now){
+    if(!isPaid()) return {label:"待驗證", cls:"warn", detail:"年費有效至 "+new Date(DB.plan.until).toLocaleDateString("zh-TW")+"，但已超過 7 天未連上驗證。請連上網路重新整理頁面；資料查看與匯出備份不受影響。"};
+    return {label:"年費會員", cls:"ok", detail:"薪算通年費，有效至 "+new Date(DB.plan.until).toLocaleDateString("zh-TW")+"。續費輸入新兌換碼，天數自動疊加。"};
+  }
+  const te = trialEnd();
+  if(te > now) return {label:"試用中", cls:"warn", detail:"免費試用至 "+new Date(te).toLocaleDateString("zh-TW")+"，到期後輸入兌換碼開通年費（NT$1,200／年）。"};
+  return {label:"試用結束", cls:"warn", detail:"試用已結束。資料仍可查看與匯出備份；新增員工、薪資試算、薪資條需輸入兌換碼開通年費（NT$1,200／年／公司）。"};
 }
 function renderPlan(){
   const p = planStatus();
@@ -544,16 +564,56 @@ function renderPlan(){
   $("#planBox").innerHTML = '<div class="kv"><span>目前方案</span><b>'+p.label+'</b></div><div class="note">'+p.detail+'</div>';
 }
 function openRedeem(){
-  openModal('<h3>輸入兌換碼</h3><p style="font-size:13px;color:var(--ink2)">購買年費後會收到兌換碼（格式 XST-XXXX-XXXX），買家免登入，輸入即開通。</p>'
-    +'<label class="f">兌換碼</label><input id="rdCode" placeholder="XST-XXXX-XXXX" style="text-transform:uppercase">'
-    +'<div style="margin-top:12px"><button class="btn block" onclick="doRedeem()">開通一年</button></div>'
-    +'<div class="note">試營運期間：格式正確即開通。正式版將串接 PPcode 兌換碼驗證。</div>');
+  openModal('<h3>輸入兌換碼</h3><p style="font-size:13px;color:var(--ink2)">購買年費後會收到一組兌換碼（格式 XXXX-XXXX-XXXX），免登入，貼上即開通 365 天。一組碼只能兌換一次，請在收到後 90 天內兌換。</p>'
+    +'<label class="f">兌換碼</label><input id="rdCode" placeholder="XXXX-XXXX-XXXX" style="text-transform:uppercase" autocomplete="off">'
+    +'<div style="margin-top:12px"><button class="btn block" id="rdBtn" onclick="doRedeem()">開通一年</button></div>'
+    +'<div class="note">還沒有兌換碼？購買後賣家會手動傳給你。換手機或碼有問題，私訊賣家並附訂單編號。</div>');
+  const i = $("#rdCode"); if(i) i.focus();
 }
-function doRedeem(){
-  const c = $("#rdCode").value.trim().toUpperCase();
-  if(!/^XST-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)){ toast("格式不對，應為 XST-XXXX-XXXX"); return; }
-  DB.plan = { code:c, until: Date.now()+365*864e5, at: Date.now() };
-  saveDB(); renderPlan(); closeModal(); toast("開通成功，有效一年");
+async function doRedeem(){
+  const raw = $("#rdCode").value.trim().toUpperCase();
+  const norm = raw.replace(/[\s-]/g, "");
+  if(!/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/.test(norm)){ toast("格式不對，應為 XXXX-XXXX-XXXX（12 碼）"); return; }
+  const btn = $("#rdBtn"); btn.disabled = true; btn.textContent = "驗證中…";
+  try{
+    const r = await fetch(PPCODE_API + "/api/redeem", { method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ code: raw, product_name: PRODUCT_NAME }) });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok || !d.ok || !d.token){
+      toast(d.error === "too_many" ? "嘗試太多次，請 10 分鐘後再試" : "這組碼無效，請確認或聯絡賣家");
+      btn.disabled = false; btn.textContent = "開通一年"; return;
+    }
+    const now = Date.now();
+    const duration = Math.max(0, d.expires_at*1000 - now); // 伺服器核定的天數
+    const base = Math.max(now, (DB.plan && DB.plan.until) || 0); // 續費疊加，不吃虧
+    DB.plan = { token: d.token, until: base + duration, serverUntil: d.expires_at*1000, at: now, lastVerify: now };
+    saveDB(); renderPlan(); closeModal();
+    toast("開通成功，有效至 " + new Date(DB.plan.until).toLocaleDateString("zh-TW"));
+  }catch(e){
+    toast("連不上驗證伺服器，請確認網路後再試；若碼顯示已用過，私訊賣家補發");
+    btn.disabled = false; btn.textContent = "開通一年";
+  }
+}
+async function verifyPlan(){
+  if(!DB.plan || !DB.plan.token) return;
+  if(Date.now() - (DB.plan.lastVerify || 0) < 864e5) return; // 一天最多驗一次
+  try{
+    const r = await fetch(PPCODE_API + "/api/cred-verify", { method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ token: DB.plan.token, product_name: PRODUCT_NAME }) });
+    const d = await r.json().catch(()=>({}));
+    if(d.ok){
+      DB.plan.serverUntil = d.expires_at*1000; DB.plan.lastVerify = Date.now(); saveDB();
+    }else if(d.error === "revoked" || d.error === "invalid"){
+      DB.plan = null; saveDB(); toast("年費權益已撤銷，如有疑問請聯絡賣家");
+    }else if(d.error === "expired"){
+      // 續費疊加時本機到期日晚於伺服器單組碼到期日，疊加期間不降級
+      if(DB.plan.until > Date.now()){ DB.plan.lastVerify = Date.now(); saveDB(); }
+      else { DB.plan = null; saveDB(); }
+    }
+    renderPlan();
+  }catch(e){ /* 離線先放行，7 天寬限由 isPaid 把關 */ }
 }
 
 /* ---- 員工 ---- */
@@ -569,7 +629,7 @@ function renderEmp(){
       +'<div class="go"><button class="btn soft sm" onclick="openEmp(\''+e.id+'\')">編輯</button></div></div>';
   }).join("") : '<p style="color:var(--ink3);text-align:center">還沒有員工，按下方新增</p>';
 }
-function openEmp(id){
+function openEmp(id){ if(!id && !lockGuard()) return;
   const e = id ? getEmp(id) : {name:"",hire:"",base:29500,allow:0,fullBonus:0,hiDep:0,penSelf:0,active:true};
   openModal('<h3>'+(id?"編輯員工":"新增員工")+'</h3>'
     +'<label class="f">姓名</label><input id="eName" value="'+esc(e.name)+'">'
@@ -653,7 +713,7 @@ $("#attMonth").addEventListener("change",renderAttList);
 $("#attEmp").addEventListener("change",renderAttList);
 
 /* ---- 薪資表 ---- */
-function calcSalary(){
+function calcSalary(){ if(!lockGuard()) return;
   const m=$("#salMonth").value; if(!m){toast("先選月份");return;}
   const act=DB.employees.filter(e=>e.active);
   if(!act.length){toast("還沒有在職員工");return;}
@@ -680,7 +740,7 @@ function renderSnap(m,rows,T){
 }
 
 /* ---- 薪資條 ---- */
-function renderSlip(){
+function renderSlip(){ if(!lockGuard()) return;
   const id=$("#slipEmp").value,m=$("#slipMonth").value;
   if(!id||!m){toast("選擇員工與月份");return;}
   const r=calcOne(getEmp(id),m), a=attOf(m,id);
@@ -789,6 +849,7 @@ function renderAll(){ renderPlan(); renderEmp(); refreshEmpSelects(); renderLaw(
 }
 ["attMonth","salMonth","slipMonth"].forEach(id=>{ $("#"+id).value=curMonth(); });
 renderAll();
+verifyPlan();
 </script>
 </body>
 </html>
