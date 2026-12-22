@@ -615,10 +615,20 @@ const PARAMS = {
 };
 const R = Math.round;
 function localYMD(d){ d = d || new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-function approxEq(a,b){ // 浮點容差：5.17/100 !== 0.0517，不能用 JSON 字串比對判自訂
-  if(typeof a==="number" && typeof b==="number") return Math.abs(a-b) < 1e-4; // 表單四捨五入到小數4位，1.3333 視同 4/3，不誤判自訂
-  if(Array.isArray(a) && Array.isArray(b)) return a.length===b.length && a.every((x,i)=>approxEq(x,b[i]));
+function approxEq(a,b,key){ // 浮點容差：一般數字 1e-9；僅加班倍率表單四捨五入到小數4位，比 toFixed(4)
+  if(typeof a==="number" && typeof b==="number") return Math.abs(a-b) < 1e-9;
+  if(Array.isArray(a) && Array.isArray(b)){
+    if(a.length!==b.length) return false;
+    if(key==="otWeekday" || key==="otRestday")
+      return a.every((x,i)=>typeof x==="number" && typeof b[i]==="number" && x.toFixed(4)===b[i].toFixed(4));
+    return a.every((x,i)=>approxEq(x,b[i]));
+  }
   return a===b;
+}
+function csvNum(v){ // CSV 數字去千分位逗號/空白/貨幣符號再轉數："35,000" 不得變 35 或被最低工資取代
+  if(v==null) return 0;
+  const n = parseFloat(String(v).replace(/[,，\s$NT元]/g,""));
+  return isFinite(n) ? n : 0;
 }
 function baseParams(month){
   const y = month ? parseInt(String(month).slice(0,4),10) : new Date().getFullYear();
@@ -799,7 +809,7 @@ function migrateSettings(st){
   }
   const base = PARAMS["115"], out = {};
   for(const k in clean){
-    if(!approxEq(clean[k], base[k])) out[k] = clean[k];
+    if(!approxEq(clean[k], base[k], k)) out[k] = clean[k];
   }
   if(out.injRate !== undefined && Math.abs(out.injRate-0.0014)<1e-9) delete out.injRate;
   return Object.keys(out).length ? out : null;
@@ -1046,7 +1056,7 @@ function calcOne(emp, month){
   let hiWage = isInsured ? (emp.hiWage || pickLevel(s.hiLevels, wageBase)) : 0;
   if(isInsured && emp.identity==="owner"){
     // 負責人健保下限（健保法施行細則第46條）：未滿5人42,000、5人以上45,800，且不低於員工最高投保金額
-    const staff = DB.employees.filter(x=>x.id!==emp.id && x.active && (x.incomeType||"salary")==="salary" && x.identity!=="owner");
+    const staff = DB.employees.filter(x=>x.id!==emp.id && (x.incomeType||"salary")==="salary" && x.identity!=="owner" && employedInMonth(x, month).days>0); // 歷史月份人數依該月在職判斷
     const staffMax = staff.reduce((mx,x)=>Math.max(mx, x.hiWage || pickLevel(s.hiLevels, wageBaseOf(x, month))), 0);
     const floor = Math.max(staff.length>=5 ? 45800 : 42000, staffMax);
     hiWage = Math.max(hiWage, pickLevel(s.hiLevels, floor));
@@ -1067,12 +1077,13 @@ function calcOne(emp, month){
     const sub = emp.disabilityLevel==="severe" ? 1 : emp.disabilityLevel==="mild" ? 0.25 : 0.5;
     const ordE = R(ins.ordEmp * (1-sub)), empE = R(ins.empEmp * (1-sub));
     const hiOneD = R(ins.hiOne * (1-sub));
+    // 身障補助只補助本人自付，眷屬（非身障）照原保費收，上限3口
     ins = Object.assign({}, ins, { ordEmp:ordE, empEmp:empE, laborEmp:ordE+empE,
-      hiOne:hiOneD, hiEmp:hiOneD * (1 + Math.min(3, emp.hiDep||0)) });
+      hiOne:hiOneD, hiEmp:hiOneD + ins.hiOne * Math.min(3, emp.hiDep||0) });
   }
   const hourly = emp.payType === "hourly";
   // 請假：月薪制扣薪；時薪制工時已不含請假時數，不再倒扣，有給薪假別另加給
-  let deduct = 0, leavePay = 0, sickH = 0, annualH = 0, personalH = 0, menstrualH = 0, sickDeduct = 0;
+  let deduct = 0, leavePay = 0, sickH = 0, annualH = 0, personalH = 0, menstrualH = 0, sickDeduct = 0, sickHalfH = 0;
   // 全年病假半薪上限30日，生理假逾3日併入病假（性平法第14條）：先算本月以前累計
   const _y = month.slice(0,4), _mine = attIndex()[emp.id] || {};
   let priorSickH = 0, priorMenH = 0;
@@ -1100,6 +1111,7 @@ function calcOne(emp, month){
       const restHalf = Math.min(rest, sickHalfLeft); sickHalfLeft -= restHalf;
       halfH = freeH + restHalf; fullH = rest - restHalf;
     }
+    if(l.type==="sick" || l.type==="menstrual") sickHalfH += halfH; // 半薪額度內時數（最低工資底線只套這部分）
     if(hourly){
       if(l.type==="sick") leavePay += R(halfH * hr * s.sickPayRatio);
       else if(l.type==="menstrual") leavePay += R(halfH * hr * 0.5);
@@ -1124,7 +1136,8 @@ function calcOne(emp, month){
       fullDeduct = Math.min(fullOrig, fullDeduct + pd); // 病假+事假全勤扣款累加，上限全勤原額
     }
   }
-  const fullBonus = fullOrig - fullDeduct;
+  let fullBonus = fullOrig - fullDeduct;
+  const sickFullDeduct = fullOrig > 0 && sickH > 0 ? Math.min(fullDeduct, R(fullOrig / 30 * (sickH/8))) : 0;
   // 病假扣薪順序：先按比例扣全勤，再以實發全勤計入時薪基數算半薪，避免重複扣
   if((sickH > 0 || menstrualH > 0) && fullDeduct > 0 && !hourly && sickDeduct > 0){
     const ratio = wageBase > 0 ? Math.max(0, (wageBase - fullDeduct)) / wageBase : 1;
@@ -1132,13 +1145,19 @@ function calcOne(emp, month){
     deduct -= adj; sickDeduct -= adj;
   }
   // 最低工資底線：請病假當月工資不得低於「最低工資－病假未發之半日最低工資」（勞動部115/1/9函釋）
-  if(!hourly && (sickH > 0 || menstrualH > 0) && prorate >= 1){
-    const sickDaysEq = (sickH + menstrualH) / 8;
+  if(!hourly && sickHalfH > 0 && prorate >= 1){
+    // 底線只套半薪額度內時數；逾30日無薪病假全扣、不退回
+    const sickDaysEq = sickHalfH / 8;
     const floorWage = s.minWage - Math.floor(s.minWage / 30 * sickDaysEq * 0.5);
     const wageAfter = wageBase - fullDeduct - sickDeduct;
     if(wageAfter < floorWage){
-      const giveBack = Math.min(sickDeduct, floorWage - wageAfter);
-      deduct -= giveBack; sickDeduct -= giveBack;
+      let need = floorWage - wageAfter;
+      const giveBack = Math.min(sickDeduct, need);
+      deduct -= giveBack; sickDeduct -= giveBack; need -= giveBack;
+      if(need > 0){ // 病假扣款退完仍不足，回補病假造成之全勤扣款（勞動部範例一）
+        const fb = Math.min(sickFullDeduct, need);
+        fullDeduct -= fb; fullBonus += fb;
+      }
     }
   }
   const otPay = otPayOf(a, hr, s);
@@ -1970,10 +1989,13 @@ function openBreakdown(id, m){
   if(r.loanDeduct) h+=kv("預支／借款扣回（餘額 "+fmt(r.loanBalance)+"）", "−"+fmt(r.loanDeduct));
   if((e.incomeType||"salary")==="salary"){
     h+=kv("勞保投保薪資（分級表）", r.laborWage.toLocaleString()+" 元");
-    h+=kv("勞保個人 "+pct(s.laborOrdinaryRate)+"×20%", "−"+fmt(r.ordEmp));
+    h+=kv("勞保個人 "+pct(s.laborOrdinaryRate)+"×20%"+(e.identity==="disabled"?"（身障補助後）":e.identity==="retired65"?"（已領老年給付不保）":""), "−"+fmt(r.ordEmp));
     h+=kv("就保個人 "+pct(s.employmentRate)+"×20%（投保 "+r.employmentWage.toLocaleString()+"）", "−"+fmt(r.empEmp));
     h+=kv("健保投保金額（分級表）", r.hiWage.toLocaleString()+" 元");
-    h+=kv("健保個人 "+pct(s.hiRate)+"×30%"+(e.hiDep?"×（1＋眷屬"+Math.min(3,e.hiDep)+"）":""), "−"+fmt(r.hiEmp));
+    const depN = Math.min(3, e.hiDep||0);
+    if(e.identity==="owner") h+=kv("健保自付 "+pct(s.hiRate)+"×100%（負責人全額自付）"+(depN?"＋眷屬"+depN+"人":""), "−"+fmt(r.hiEmp));
+    else if(e.identity==="disabled") h+=kv("健保個人 "+pct(s.hiRate)+"×30%（身障補助後本人）"+(depN?"＋眷屬"+depN+"人原保費":""), "−"+fmt(r.hiEmp));
+    else h+=kv("健保個人 "+pct(s.hiRate)+"×30%"+(depN?"×（1＋眷屬"+depN+"）":""), "−"+fmt(r.hiEmp));
     if(r.suppEmp) h+=kv("補充保費（獎金逾投保金額 4 倍部分×"+pct(s.suppRate)+"）", "−"+fmt(r.suppEmp));
     if(r.tax) h+=kv("代扣所得稅（月薪 "+fmt(r.taxMonthly)+"＋獎金 "+fmt(r.taxBonus)+"）", "−"+fmt(r.tax));
     if(r.penSelf) h+=kv("勞退自提 "+(e.penSelf||0)+"%（提繳工資 "+r.pensionWage.toLocaleString()+"）", "−"+fmt(r.penSelf));
@@ -2250,7 +2272,7 @@ function runReport(k){
     const items=rows.filter(r=>r.lowWage).map(r=>[r.emp.name,
       r.emp.payType==="hourly" ? "時薪 "+r.emp.hourlyWage+" 低於最低時薪 "+s.minHourly
                                : "月薪基數 "+Math.round(wageBaseOf(r.emp,m)).toLocaleString()+" 低於最低工資 "+s.minWage.toLocaleString()]);
-    body.innerHTML=title("最低工資全員檢查（"+monthLabel(m)+"・"+s.verLabel+"）","切到 2027 年月份即可預先檢查 116 年最低工資 30,900／時薪 205，跨年前先調整。")
+    body.innerHTML=title("最低工資全員檢查（"+monthLabel(m)+"・"+esc(s.verLabel)+"）","切到 2027 年月份即可預先檢查 116 年最低工資 30,900／時薪 205，跨年前先調整。")
       +(items.length?repTable(["員工","提醒"],items.map(([a,b])=>'<tr><td class="l">'+esc(a)+'</td><td class="l">'+esc(b)+'</td></tr>').join(""))
         :'<p class="note">全員符合最低工資。</p>');
   }
@@ -2556,8 +2578,8 @@ function importEmpCSV(input){
     let added=0;
     for(const row of lines.slice(1)){
       const name=row[idx("姓名")]||row[0]; if(!name) continue;
-      const e=sanitizeEmp({ name, base:+row[idx("本薪")]||S().minWage, allow:+row[idx("津貼")]||0,
-        fullBonus:+row[idx("全勤獎金")]||0, hire:row[idx("到職日")]||localYMD(),
+      const e=sanitizeEmp({ name, base:csvNum(row[idx("本薪")])||S().minWage, allow:csvNum(row[idx("津貼")]),
+        fullBonus:csvNum(row[idx("全勤獎金")]), hire:row[idx("到職日")]||localYMD(),
         dept:row[idx("部門")]||"", title:row[idx("職稱")]||"", active:true });
       if(e){ e.id=uid(); e.salaryHistory=[{date:e.hire,base:e.base,hourlyWage:0,note:"匯入建檔"}];
         e.changeHistory=[{date:e.hire,text:"到職（CSV 匯入）"}]; DB.employees.push(e); added++; }
@@ -2795,7 +2817,7 @@ function saveSettings(){
   const overrides = {};
   for(const k in o){
     if(k==="ver"||k==="verLabel"||k==="pendingNote") continue;
-    if(!approxEq(o[k], base[k])) overrides[k] = o[k];
+    if(!approxEq(o[k], base[k], k)) overrides[k] = o[k];
   }
   DB.settings = Object.keys(overrides).length ? overrides : null;
   saveDB(); invalidateSalary(); renderSettings(); renderLaw(); renderOverview(); renderEmp();

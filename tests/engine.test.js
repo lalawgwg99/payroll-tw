@@ -108,9 +108,10 @@ eq("離職破月本薪15000", r.basePay, 15000);
 eq("2026年中到職月份數", employedMonthsInYear(emp({hire:"2026-07-01"}),"2026").length, 6);
 eq("全年在職12個月", employedMonthsInYear(emp({hire:"2020-01-01"}),"2026").length, 12);
 // 參數浮點容差
-ok("approxEq 1.3333視同4/3", approxEq(1.3333, 4/3));
-ok("approxEq 1.6667視同5/3", approxEq(1.6667, 5/3));
-ok("approxEq 2.6667視同8/3", approxEq(2.6667, 8/3));
+ok("approxEq otWeekday 1.3333視同4/3", approxEq([1.3333,1.6667],[4/3,5/3],"otWeekday"));
+ok("approxEq otRestday 2.6667視同8/3", approxEq([1.3333,1.6667,2.6667],[4/3,5/3,8/3],"otRestday"));
+ok("approxEq 一般數字墊償0.025%≠0.030%可存", !approxEq(0.00030, 0.00025, "padFundRate"));
+ok("approxEq 一般數字浮點誤差視同", approxEq(5.17/100, 0.0517, "hiRate"));
 eq("116覆寫不被migrate刪", (migrateSettings({minWage:29500})||{}).minWage, 29500);
 eq("hourlyDivisor0剔除", sanitizeSettings({hourlyDivisor:0}), null);
 ok("真自訂保留", !!(migrateSettings({minWage:31000})||{}).minWage);
@@ -190,7 +191,7 @@ eq("1/31離職破月30天", employedInMonth(emp({hire:"2020-01-01",leaveDate:"20
 let eDis2 = emp({identity:"disabled",disabilityLevel:"moderate",hiDep:1}); setup(eDis2, {});
 r = calcOne(eDis2,M);
 eq("身障中度 laborEmp=ord+emp", r.laborEmp, r.ordEmp + r.empEmp);
-eq("身障中度 hiEmp=hiOnex2", r.hiEmp, r.hiOne*2);
+ok("身障中度 hiEmp=補助後本人+眷屬原保費", r.hiEmp > r.hiOne*2); // 眷屬不補助
 ok("身障中度自付減半", r.ordEmp > 0 && r.ordEmp < 600);
 // 部分工時災保下限最低工資
 eq("災保下限29500", injuryLevelFor(10000, S(M)), 29500);
@@ -269,6 +270,39 @@ let eHist = sanitizeEmp({name:"x",hire:"2020-01-01",base:30000,
   salaryHistory:[{date:"bad",base:1}]});
 eq("異動日期注入被清", eHist.changeHistory[0].date, "");
 eq("調薪日期注入被清", eHist.salaryHistory[0].date, "");
+// ===== AGT 第三輪 P1/P2 =====
+// P1-1 身障眷屬健保補助只補助本人：重度+2眷屬收眷屬部分
+let eDis3 = emp({identity:"disabled",disabilityLevel:"severe",hiDep:2}); setup(eDis3, {});
+r = calcOne(eDis3,M);
+eq("身障重度本人健保0", r.hiOne, 0);
+ok("身障重度+2眷屬健保收眷屬部分", r.hiEmp > 0);
+// 對照同薪資一般員工眷屬保費：hiEmp 應等於一般員工 hiOne*2
+let eNorm = emp({hiDep:2}); setup(eNorm, {});
+let rNorm = calcOne(eNorm,M);
+eq("身障重度+2眷屬=一般hiOnex2", r.hiEmp, rNorm.hiOne*2);
+// P1-2 病假底線邊界：逾30日無薪全扣不退回（29500第31-35天扣4917）
+let eMin = emp({base:29500});
+let att31 = {};
+for(let i=1;i<=10;i++) att31["2026-"+String(i).padStart(2,"0")+"|e1"] = sanitizeAtt({leaves:[{type:"sick",hours:24}]});
+att31[M+"|e1"] = sanitizeAtt({leaves:[{type:"sick",hours:40}]});
+setup(eMin, att31);
+eq("最低工資病假第31-35天全扣4917", calcOne(eMin,M).deduct, 4917);
+// 勞動部範例一 14500+15000請1日病假剩29009
+let eEx1 = emp({base:14500,fullBonus:15000});
+setup(eEx1, {[M+"|e1"]: sanitizeAtt({leaves:[{type:"sick",hours:8}]})});
+r = calcOne(eEx1,M);
+eq("勞動部範例一病假後工資29009", 29500 - r.fullDeduct - r.deduct, 29009);
+// P1-3 CSV 千分位
+eq("csvNum 35,000", csvNum("35,000"), 35000);
+eq("csvNum NT$42,500", csvNum("NT$42,500"), 42500);
+eq("csvNum 空白0", csvNum(""), 0);
+eq("csvNum 1,234.5", csvNum("1,234.5"), 1234.5);
+// P2-2 負責人歷史月份人數依該月在職：5名員工2026-06才到職，2026-05負責人下限42000
+let eOwn5 = emp({id:"own",identity:"owner",base:30000});
+let staffLater = [1,2,3,4,5].map(i=>emp({id:"t"+i,name:"員"+i,base:30000,hire:"2026-06-01"}));
+DB = { employees:[eOwn5,...staffLater], att:{}, settings:null, plan:null, seq:9, firstUse:Date.now(), company:{} }; DB_VER++;
+eq("負責人歷史月份未滿5人下限42000", calcOne(eOwn5,"2026-05").hiWage, 42000);
+eq("負責人當月滿5人下限45800", calcOne(eOwn5,"2026-06").hiWage, 45800);
 `;
 eval(code + tests);
 console.log(`\n${pass} PASS, ${fail} FAIL`);
